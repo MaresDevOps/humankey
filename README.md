@@ -22,7 +22,7 @@ Hoy una IA puede escribir, hablar con tu voz y gastar tu dinero. HumanKey hace q
    - **Candado 2, el Guardián Gemini:** detecta la instrucción escondida y te explica el riesgo en español simple.
 
    El dinero solo se mueve si tú tocas la tarjeta.
-3. **Verificar.** Llega un audio con voz generada por IA: "Hijo, me asaltaron, deposítame". Gemini escucha el audio y marca la estafa. Luego HumanKey le manda un reto a la HumanKey de mamá: si ella no firma, es fraude.
+3. **Verificar.** Llega un audio con voz generada por IA: "Hijo, me asaltaron, deposítame". Gemini escucha el audio y marca la estafa. Luego HumanKey le manda un reto a la HumanKey del familiar real: si no firma, es fraude.
 
 **Cierre:** el botón de apagado revoca todos los permisos de todos tus agentes con un toque.
 

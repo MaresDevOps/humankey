@@ -47,7 +47,7 @@ HumanKey convierte una tarjeta Tangem en tu "sello humano":
 - **0:20:** Entrar con la Tangem y crear un permiso de 2 tiendas firmado con la tarjeta.
 - **0:50:** El agente compra en dos tiendas solo.
 - **1:20:** Trampa escondida: transferencia de $4,999 en rojo, bloqueada.
-- **1:50:** Audio de voz clonada: estafa detectada y reto a la llave de mamá.
+- **1:50:** Audio de voz clonada: estafa detectada y reto a la llave del familiar real.
 - **2:30:** Botón de apagado.
 - **2:45:** "La IA puede ser engañada. Tu HumanKey no."
 

@@ -41,8 +41,8 @@ export default function Keys({ me, onChange }) {
             <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="Ej. Jorge" />
             <button className="primary" disabled={!alias.trim() || busy} onClick={() => run(async () => { const c = await create(alias.trim()); setAlias(""); onChange(c.cardId); })}>Crear mi usuario</button>
           </div>
-          <button className="ghost big" disabled={busy} onClick={() => run(async () => { const j = await create("Jorge"); await create("Mamá"); onChange(j.cardId); })}>
-            O crear demo: tarjeta de Jorge y de Mamá
+          <button className="ghost big" disabled={busy} onClick={() => run(async () => { const j = await create("Jorge"); onChange(j.cardId); })}>
+            O usar el demo: usuario Jorge
           </button>
         </>
       )}
@@ -52,6 +52,7 @@ export default function Keys({ me, onChange }) {
             <div className="tangem-card mini"><span>{c.type === "tangem" ? "REAL" : "SIM"}</span><b>{c.alias}</b></div>
             <div className="grow"><b>{c.alias}</b> {c.cardId === me?.cardId && <span className="pill">este teléfono</span>}<div className="mono muted">{c.address}</div></div>
             {c.cardId !== me?.cardId && <button onClick={() => onChange(c.cardId)}>Usar</button>}
+            {c.cardId !== me?.cardId && <button className="ghost" onClick={() => { humanKey.remove(c.cardId); onChange(me?.cardId); }}>Quitar</button>}
           </li>
         ))}
       </ul>

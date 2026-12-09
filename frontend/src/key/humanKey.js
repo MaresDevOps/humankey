@@ -6,6 +6,10 @@ const KEY = "humankey.cards";
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
 const save = (cards) => localStorage.setItem(KEY, JSON.stringify(cards));
+if (!localStorage.getItem("humankey.sinMama")) {
+  save(load().filter((c) => !(c.type !== "tangem" && c.alias === "Mamá")));
+  localStorage.setItem("humankey.sinMama", "1");
+}
 
 export const DOMAIN = { name: "HumanKey", version: "1", chainId: 80002 };
 export const TYPES = {

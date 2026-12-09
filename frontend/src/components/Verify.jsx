@@ -126,7 +126,7 @@ export default function Verify({ me, state, refresh }) {
       <select value={contact?.cardId || ""} onChange={(e) => setContactId(e.target.value)}>
         {contacts.map((c) => <option key={c.cardId} value={c.cardId}>{c.alias}</option>)}
       </select>
-      {!contacts.length && <p className="muted">Crea otra tarjeta (por ejemplo Mamá) en Llaves.</p>}
+      {!contacts.length && <p className="muted">Crea en Llaves el usuario de la persona que dice ser (un familiar o socio).</p>}
       <label>Audio</label>
       <div className="row">
         <button onClick={useSampleAudio}>🎙️ Usar audio de ejemplo (voz generada con IA)</button>
