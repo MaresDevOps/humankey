@@ -30,6 +30,11 @@ export default function App() {
   }, [me?.address]);
 
   useEffect(() => { refresh(); const t = setInterval(refresh, 4000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => {
+    const onMe = (e) => { setCards(humanKey.list()); setMeId(e.detail); setState(null); };
+    window.addEventListener("humankey:me", onMe);
+    return () => window.removeEventListener("humankey:me", onMe);
+  }, []);
 
   function onKeysChange(newMe) {
     setCards(humanKey.list());

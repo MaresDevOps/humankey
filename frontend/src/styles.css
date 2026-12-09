@@ -144,3 +144,6 @@ button.link { background: none; border: none; color: var(--muted); text-decorati
 .picker .list { margin: 8px 0 12px; }
 input.qty { width: 64px; flex: none; padding: 8px; text-align: center; }
 .small { font-size: 12px; }
+
+.tangem-hero { border-color: var(--accent); }
+.tangem-hero .big { width: 100%; }

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { humanKey } from "../key/humanKey.js";
 import TangemReal from "./TangemReal.jsx";
-import { WC_PROJECT_ID, connectTangem } from "../key/walletConnect.js";
+import { WC_PROJECT_ID } from "../key/walletConnect.js";
+import { connectTangemUser } from "../key/tangemUser.js";
 
 export default function Keys({ me, onChange }) {
   const [alias, setAlias] = useState("");
@@ -25,6 +26,13 @@ export default function Keys({ me, onChange }) {
   return (
     <section>
       <h2>Llaves HumanKey</h2>
+      {WC_PROJECT_ID && (
+        <div className="panel tangem-hero">
+          <h3>🔐 Entrar con mi Tangem real</h3>
+          <p className="muted">Tu Tangem es tu usuario y tu firma electrónica: firma permisos, aprobaciones y el botón de apagado. Abre la app de Tangem, aprueba la conexión y toca tu tarjeta para cada firma.</p>
+          <button className="primary big" disabled={busy} onClick={() => run(async () => { const c = await connectTangemUser(alias.trim() || "Mi Tangem"); setAlias(""); onChange(c.cardId); })}>Entrar con mi Tangem real</button>
+        </div>
+      )}
       <p className="muted">Cada persona tiene su tarjeta Tangem. La llave privada vive en el chip y nunca sale. (Aquí usamos un simulador que firma igual.)</p>
       {!cards.length && (
         <>
@@ -57,20 +65,6 @@ export default function Keys({ me, onChange }) {
         </>
       )}
       {error && <p className="error">{error}</p>}
-      <div className="panel">
-        <h3>Firmar con mi Tangem real <span className="pill">WalletConnect</span></h3>
-        <p className="muted">Conecta la app de Tangem. Tu tarjeta aparece como una llave más y firma permisos, aprobaciones y el botón de apagado: tú confirmas en la app y tocas la tarjeta.</p>
-        {WC_PROJECT_ID ? (
-          <button className="primary" disabled={busy} onClick={() => run(async () => {
-            const address = await connectTangem();
-            const name = alias || "Jorge (Tangem real)";
-            const c = humanKey.addTangem(name, address);
-            await api.register(c.address, name);
-            setAlias("");
-            onChange(c.cardId);
-          })}>Conectar mi Tangem por WalletConnect</button>
-        ) : <p className="muted">Falta configurar el Project ID de WalletConnect.</p>}
-      </div>
       <TangemReal me={me} />
     </section>
   );

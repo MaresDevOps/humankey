@@ -1,5 +1,7 @@
 import { createContext, useContext, useRef, useState } from "react";
 import { humanKey } from "../key/humanKey.js";
+import { WC_PROJECT_ID } from "../key/walletConnect.js";
+import { connectTangemUser } from "../key/tangemUser.js";
 
 const TapContext = createContext(null);
 export const useTap = () => useContext(TapContext);
@@ -32,6 +34,26 @@ export function TapProvider({ children }) {
     setBusy(false);
   }
 
+  async function useRealTangem() {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      const owner = String(req.value.owner || req.value.signer || "").toLowerCase();
+      const card = await connectTangemUser();
+      if (card.address.toLowerCase() === owner) {
+        const signature = await humanKey.signTyped(card.cardId, req.kind, req.value);
+        resolver.current.resolve({ signature, card });
+        resolver.current = null;
+        setReq(null);
+      } else {
+        resolver.current?.reject(new Error("Tu Tangem real quedó conectada y ahora es tu usuario. Vuelve a crear el permiso: esta vez lo firma tu Tangem."));
+        resolver.current = null;
+        setReq(null);
+      }
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+
   function cancel() {
     resolver.current?.reject(new Error("Cancelaste: no se firmó nada"));
     resolver.current = null;
@@ -57,6 +79,9 @@ export function TapProvider({ children }) {
                 </button>
               ))}
             </div>
+            {WC_PROJECT_ID && !ordered.some((c) => c.type === "tangem" && c.cardId === req.cardId) && (
+              <button className="primary big" disabled={busy} onClick={useRealTangem}>🔐 Firmar con mi Tangem real</button>
+            )}
             {error && <p className="error center">{error}</p>}
             <button className="ghost big" disabled={busy || !armed} onClick={cancel}>No firmar</button>
           </div>

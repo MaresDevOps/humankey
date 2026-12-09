@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useTap } from "./Tap.jsx";
+import { WC_PROJECT_ID } from "../key/walletConnect.js";
+import { connectTangemUser } from "../key/tangemUser.js";
 
 const money = (n) => `$${Number(n || 0).toLocaleString("es-MX")}`;
 const LEVEL = { verde: "Seguro", amarillo: "Dudoso", rojo: "Peligro" };
@@ -127,6 +129,14 @@ export default function Agent({ me, state, refresh }) {
   return (
     <section>
       <div className="balance"><span>Saldo de {me.alias}</span><b>{money(state?.user?.balance)}</b></div>
+      {WC_PROJECT_ID && me.type !== "tangem" && (
+        <div className="risk amarillo">
+          <div className="risk-title">Estás firmando con el simulador</div>
+          <p>Para que tu firma electrónica sea la de tu Tangem real, entra con ella.</p>
+          <button className="primary" disabled={working} onClick={() => act("Abre la app de Tangem y aprueba la conexión…", async () => { await connectTangemUser(); })}>🔐 Usar mi Tangem real</button>
+        </div>
+      )}
+      {me.type === "tangem" && <p className="muted">🔐 Firmas con tu Tangem real: cada firma se confirma en la app de Tangem.</p>}
       {state?.user?.killed && <div className="risk rojo"><div className="risk-title">Agentes apagados</div><p>Ningún agente puede mover dinero. Reactívalos en Permisos.</p></div>}
 
       <h3>1 · Delegar con límites</h3>
