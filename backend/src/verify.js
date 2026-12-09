@@ -17,8 +17,8 @@ Responde SOLO JSON: {"transcript": "texto", "level": "verde"|"amarillo"|"rojo", 
   const cached = await get(`ANALYSIS#${hash}`, "META").catch(() => null);
   if (cached?.result) return json(200, cached.result);
   const failed = { transcript: text || "", level: "amarillo", signals: ["No se pudo analizar"], explanation: "No pude analizar el mensaje. Intenta de nuevo.", advice: "Verifica con su HumanKey antes de mandar dinero.", failed: true };
-  let r = await askGeminiJSON(parts, failed);
-  if (r.failed) r = await askGeminiJSON(parts, failed);
+  let r = await askGeminiJSON(parts, failed, { budget: 13000 });
+  if (r.failed) r = await askGeminiJSON(parts, failed, { budget: 13000 });
   const result = { ...r, level: ["verde", "amarillo", "rojo"].includes(r.level) ? r.level : "amarillo" };
   if (!r.failed) await put({ pk: `ANALYSIS#${hash}`, sk: "META", result, at: now() }).catch(() => null);
   return json(200, result);

@@ -85,7 +85,7 @@ def function(role_arn, table_arn, topic_arn):
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(ROOT / "backend/dist/index.mjs", "index.mjs")
     env = {"Variables": {"TABLE_NAME": NAME, "TOPIC_ARN": topic_arn, "GEMINI_API_KEY": os.environ["GEMINI_API_KEY"],
-                         "GEMINI_MODEL": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")}}
+                         "GEMINI_MODEL": os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")}}
     cfg = dict(Runtime="nodejs22.x", Role=role_arn, Handler="index.handler", Timeout=90, MemorySize=512, Environment=env)
     try:
         for attempt in range(5):

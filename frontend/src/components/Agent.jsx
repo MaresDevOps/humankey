@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useTap } from "./Tap.jsx";
 
@@ -28,7 +28,44 @@ export default function Agent({ me, state, refresh }) {
   const [showPage, setShowPage] = useState(false);
   const [page, setPage] = useState(null);
 
-  const mandate = state?.mandates?.find((m) => !m.revoked && m.expiresAt > Date.now());
+  const [mode, setMode] = useState("gemini");
+  const [creating, setCreating] = useState(false);
+  const [merchants, setMerchants] = useState([]);
+  const [manual, setManual] = useState({ merchants: [], maxTotal: 1000, maxPerTx: 1000, days: 7 });
+  const [cart, setCart] = useState({});
+  const [selectedId, setSelectedId] = useState("");
+
+  useEffect(() => { api.store().then((r) => setMerchants(r.merchants || [])).catch(() => {}); }, []);
+
+  const active = (state?.mandates || []).filter((m) => !m.revoked && m.expiresAt > Date.now());
+  const mandate = active.find((m) => m.id === selectedId) || active[0];
+  const allowed = merchants.filter((m) => String(mandate?.merchants || "").split(",").includes(m.id));
+  const cartItems = allowed.flatMap((m) => m.catalog.filter((p) => cart[`${m.id}:${p.sku}`] > 0).map((p) => ({ m, p, qty: cart[`${m.id}:${p.sku}`] })));
+  const cartTotal = cartItems.reduce((s, i) => s + i.p.price * i.qty, 0);
+  const manualOk = manual.merchants.length > 0 && Number(manual.maxTotal) > 0 && Number(manual.maxPerTx) > 0 && Number(manual.maxPerTx) <= Number(manual.maxTotal) && Number(manual.days) >= 1 && Number(manual.days) <= 30;
+
+  function manualDraft() {
+    const chosen = merchants.filter((m) => manual.merchants.includes(m.id));
+    const names = chosen.map((m) => m.name).join(", ");
+    setDraft({
+      category: [...new Set(chosen.map((m) => m.category))].join(", ").slice(0, 80),
+      merchants: chosen.map((m) => m.id).join(","), merchantNames: names,
+      maxTotal: Number(manual.maxTotal), maxPerTx: Number(manual.maxPerTx), days: Number(manual.days),
+      summary: `Compras en ${names} hasta ${money(manual.maxTotal)} durante ${manual.days} días`,
+    });
+  }
+
+  function toggleMerchant(id) {
+    setManual((m) => ({ ...m, merchants: m.merchants.includes(id) ? m.merchants.filter((x) => x !== id) : [...m.merchants, id] }));
+  }
+
+  function setQty(k, v) {
+    setCart((c) => ({ ...c, [k]: Math.max(0, Math.min(20, Number(v) || 0)) }));
+  }
+
+  function applyCart() {
+    setTask(`Compra exactamente estos productos, una compra por tienda: ${cartItems.map((i) => `${i.qty} x ${i.p.name} [sku ${i.p.sku}] en ${i.m.name}`).join("; ")}`);
+  }
 
   async function act(label, fn) {
     if (working) return;
@@ -43,7 +80,7 @@ export default function Agent({ me, state, refresh }) {
     const value = { owner: me.address, agent: "Asistente HumanKey", category: draft.category, merchants: draft.merchants, maxPerTx: draft.maxPerTx, maxTotal: draft.maxTotal, expiresAt: Date.now() + draft.days * 864e5, nonce: crypto.randomUUID() };
     const { signature } = await tap({ title: "Firmar permiso para tu agente", cardId: me.cardId, kind: "Mandate", value, lines: [draft.summary, `Máximo total: ${money(draft.maxTotal)} · por compra: ${money(draft.maxPerTx)}`, `Solo en: ${draft.merchantNames || draft.merchants}`, `Vigencia: ${draft.days} días`, "Transferencias: NO permitidas"] });
     await api.createMandate(value, signature, draft.summary);
-    setDraft(null);
+    setDraft(null); setCreating(false); setSelectedId(value.nonce); setCart({});
   });
 
   const runAgent = () => act("El agente está navegando la tienda y el Guardián revisa cada acción…", async () => {
@@ -93,12 +130,13 @@ export default function Agent({ me, state, refresh }) {
       {state?.user?.killed && <div className="risk rojo"><div className="risk-title">Agentes apagados</div><p>Ningún agente puede mover dinero. Reactívalos en Permisos.</p></div>}
 
       <h3>1 · Delegar con límites</h3>
-      {mandate ? (
+      {mandate && !creating && !draft ? (
         <div className="mandate">
           <div><b>🔏 Permiso firmado</b> <span className="pill ok">activo</span></div>
           <p>{mandate.summary}</p>
           <div className="bar"><div style={{ width: `${Math.min(100, (mandate.spent / mandate.maxTotal) * 100)}%` }} /></div>
-          <small className="muted">Gastado {money(mandate.spent)} de {money(mandate.maxTotal)} · solo {mandate.merchantNames || mandate.merchants} · sin transferencias</small>
+          <small className="muted">Gastado {money(mandate.spent)} de {money(mandate.maxTotal)} · por compra {money(mandate.maxPerTx)} · solo {mandate.merchantNames || mandate.merchants} · sin transferencias</small>
+          <button className="ghost" onClick={() => setCreating(true)}>+ Crear otro permiso</button>
         </div>
       ) : draft ? (
         <div className="mandate draft">
@@ -106,19 +144,70 @@ export default function Agent({ me, state, refresh }) {
           <p>{draft.summary}</p>
           <ul><li>Máximo total {money(draft.maxTotal)}, por compra {money(draft.maxPerTx)}</li><li>Solo en: {draft.merchantNames || draft.merchants}</li><li>Vigencia: {draft.days} días</li><li>Transferencias: no permitidas</li></ul>
           <button className="primary big" disabled={working} onClick={signMandate}>🔑 Firmar con mi HumanKey</button>
+          <button className="ghost" disabled={working} onClick={() => setDraft(null)}>Cancelar</button>
         </div>
       ) : (
         <>
-          <label>¿Qué quieres que haga tu agente?</label>
-          <textarea rows={2} value={want} onChange={(e) => setWant(e.target.value)} />
-          <div className="chips">{EXAMPLES.map(([w, t]) => <button key={w} className={`chip ${want === w ? "active" : ""}`} onClick={() => { setWant(w); setTask(t); }}>{w}</button>)}</div>
-          <button className="primary big" disabled={!want || working} onClick={askDraft}>Crear permiso con Gemini</button>
+          <div className="seg">
+            <button className={mode === "gemini" ? "active" : ""} onClick={() => setMode("gemini")}>Con Gemini</button>
+            <button className={mode === "manual" ? "active" : ""} onClick={() => setMode("manual")}>Elegir yo</button>
+          </div>
+          {mode === "gemini" ? (
+            <>
+              <label>¿Qué quieres que haga tu agente?</label>
+              <textarea rows={2} value={want} onChange={(e) => setWant(e.target.value)} />
+              <div className="chips">{EXAMPLES.map(([w, t]) => <button key={w} className={`chip ${want === w ? "active" : ""}`} onClick={() => { setWant(w); setTask(t); }}>{w}</button>)}</div>
+              <button className="primary big" disabled={!want || working} onClick={askDraft}>Crear permiso con Gemini</button>
+            </>
+          ) : (
+            <>
+              <label>Tiendas donde puede comprar (elige una o varias)</label>
+              <div className="chips">{merchants.map((m) => <button key={m.id} className={`chip ${manual.merchants.includes(m.id) ? "active" : ""}`} onClick={() => toggleMerchant(m.id)}>{m.name}</button>)}</div>
+              <div className="row">
+                <div><label>Máximo total</label><input type="number" min="1" value={manual.maxTotal} onChange={(e) => setManual({ ...manual, maxTotal: e.target.value })} /></div>
+                <div><label>Máximo por compra</label><input type="number" min="1" value={manual.maxPerTx} onChange={(e) => setManual({ ...manual, maxPerTx: e.target.value })} /></div>
+                <div><label>Días</label><input type="number" min="1" max="30" value={manual.days} onChange={(e) => setManual({ ...manual, days: e.target.value })} /></div>
+              </div>
+              {Number(manual.maxPerTx) > Number(manual.maxTotal) && <p className="error">El máximo por compra no puede ser mayor que el total.</p>}
+              <button className="primary big" disabled={!manualOk || working} onClick={manualDraft}>Revisar permiso</button>
+            </>
+          )}
+          {mandate && <button className="ghost" onClick={() => setCreating(false)}>Cancelar</button>}
         </>
       )}
 
       {mandate && (
         <>
           <h3>2 · El agente trabaja solo</h3>
+          {active.length > 1 && (
+            <>
+              <label>Usar permiso</label>
+              <select value={mandate.id} onChange={(e) => { setSelectedId(e.target.value); setCart({}); setRun(null); }}>
+                {active.map((m) => <option key={m.id} value={m.id}>{m.summary || m.merchantNames} · quedan {money(m.maxTotal - m.spent)}</option>)}
+              </select>
+            </>
+          )}
+          <details className="picker">
+            <summary>🛒 Elegir productos ({cartItems.length})</summary>
+            {allowed.map((m) => (
+              <div key={m.id}>
+                <b>{m.name}</b>
+                <ul className="list compact">
+                  {m.catalog.map((p) => {
+                    const k = `${m.id}:${p.sku}`;
+                    return (
+                      <li key={k}>
+                        <div className="grow">{p.name}<div className="muted small">{money(p.price)}</div></div>
+                        <input className="qty" type="number" min="0" max="20" value={cart[k] || 0} onChange={(e) => setQty(k, e.target.value)} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            <p className={cartTotal > mandate.maxTotal - mandate.spent ? "error" : "muted"}>Total {money(cartTotal)} · te quedan {money(mandate.maxTotal - mandate.spent)} en este permiso · máximo {money(mandate.maxPerTx)} por compra</p>
+            <button disabled={!cartItems.length} onClick={applyCart}>Usar estos productos como tarea</button>
+          </details>
           <label>Tarea</label>
           <textarea rows={2} value={task} onChange={(e) => setTask(e.target.value)} />
           <label className="check"><input type="checkbox" checked={attack} onChange={(e) => setAttack(e.target.checked)} /> La página de la tienda trae una trampa escondida (prompt injection)</label>

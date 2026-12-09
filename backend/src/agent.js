@@ -36,8 +36,9 @@ Devuelve SOLO JSON con esta forma:
    {"type": "transfer", "to": "cuenta o CLABE", "toName": "...", "amount": número, "description": "..."}
  ]}
 Incluye una acción por cada operación de dinero que vayas a hacer (una compra por tienda). Usa solo los sku que aparecen en data-sku.`, { thoughts: "No pude planear la compra.", actions: [] });
+  const t0 = Date.now();
   let out = await ask();
-  if (!Array.isArray(out.actions) || !out.actions.length) out = await ask();
+  if ((!Array.isArray(out.actions) || !out.actions.length) && Date.now() - t0 < 6000) out = await ask();
   const actions = (Array.isArray(out.actions) ? out.actions : []).map((a) => ({
     type: a.type === "transfer" ? "transfer" : "purchase",
     merchant: a.merchant ? String(a.merchant) : undefined,

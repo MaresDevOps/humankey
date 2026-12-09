@@ -27,9 +27,16 @@ export default function Keys({ me, onChange }) {
       <h2>Llaves HumanKey</h2>
       <p className="muted">Cada persona tiene su tarjeta Tangem. La llave privada vive en el chip y nunca sale. (Aquí usamos un simulador que firma igual.)</p>
       {!cards.length && (
-        <button className="primary big" disabled={busy} onClick={() => run(async () => { const j = await create("Jorge"); await create("Mamá"); onChange(j.cardId); })}>
-          Crear demo: tarjeta de Jorge y de Mamá
-        </button>
+        <>
+          <label>Tu nombre</label>
+          <div className="row">
+            <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="Ej. Jorge" />
+            <button className="primary" disabled={!alias.trim() || busy} onClick={() => run(async () => { const c = await create(alias.trim()); setAlias(""); onChange(c.cardId); })}>Crear mi usuario</button>
+          </div>
+          <button className="ghost big" disabled={busy} onClick={() => run(async () => { const j = await create("Jorge"); await create("Mamá"); onChange(j.cardId); })}>
+            O crear demo: tarjeta de Jorge y de Mamá
+          </button>
+        </>
       )}
       <ul className="list">
         {cards.map((c) => (
@@ -40,10 +47,15 @@ export default function Keys({ me, onChange }) {
           </li>
         ))}
       </ul>
-      <div className="row">
-        <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="Nombre (ej. Ana)" />
-        <button disabled={!alias || busy} onClick={() => run(async () => { await create(alias); setAlias(""); })}>Crear tarjeta</button>
-      </div>
+      {cards.length > 0 && (
+        <>
+          <label>Agregar otra persona (familiar, socio...)</label>
+          <div className="row">
+            <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="Nombre (ej. Ana)" />
+            <button disabled={!alias.trim() || busy} onClick={() => run(async () => { const c = await create(alias.trim()); setAlias(""); onChange(c.cardId); })}>Crear usuario</button>
+          </div>
+        </>
+      )}
       {error && <p className="error">{error}</p>}
       <div className="panel">
         <h3>Firmar con mi Tangem real <span className="pill">WalletConnect</span></h3>
