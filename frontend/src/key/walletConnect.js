@@ -16,8 +16,7 @@ async function getProvider() {
   const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
   provider = await EthereumProvider.init({
     projectId: WC_PROJECT_ID,
-    chains: [1],
-    optionalChains: [137],
+    optionalChains: [1, 137],
     showQrModal: false,
     methods: ["eth_signTypedData_v4", "personal_sign"],
     events: ["accountsChanged", "chainChanged"],
@@ -57,7 +56,8 @@ export async function connectTangem() {
 
 export async function signTypedTangem(address, kind, value) {
   const p = await session();
-  const data = { types: { EIP712Domain: DOMAIN_TYPE, [kind]: TYPES[kind] }, domain: TANGEM_DOMAIN, primaryType: kind, message: value };
+  const chainId = [1, 137].includes(Number(p.chainId)) ? Number(p.chainId) : 1;
+  const data = { types: { EIP712Domain: DOMAIN_TYPE, [kind]: TYPES[kind] }, domain: { ...TANGEM_DOMAIN, chainId }, primaryType: kind, message: value };
   emit({ mode: "sign" });
   try {
     return await cancellable(p.request({ method: "eth_signTypedData_v4", params: [address, JSON.stringify(data)] }), "Cancelaste la firma en Tangem. No se firmó nada.");

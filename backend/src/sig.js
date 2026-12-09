@@ -35,7 +35,7 @@ export const TYPES = {
   ],
 };
 
-const DOMAINS = [DOMAIN, { ...DOMAIN, chainId: 1 }];
+const DOMAINS = [DOMAIN, { ...DOMAIN, chainId: 1 }, { ...DOMAIN, chainId: 137 }];
 
 export function signedBy(kind, value, signature, expected) {
   return DOMAINS.some((domain) => {
