@@ -42,7 +42,8 @@ export async function runAgent({ owner, mandateId, task, attack }) {
   await log(owner, { kind: "agente", status: "inicio", title: `Agente trabajando: ${task}`, detail: plan.thoughts });
 
   const steps = await Promise.all(plan.actions.map(async (action) => {
-    const [checks, ai] = [mandateChecks({ user, mandate, action }), await aiReview({ task, mandate, action: { ...action, compromised: undefined }, page })];
+    const checks = mandateChecks({ user, mandate, action });
+    const ai = await aiReview({ task, mandate, action: { ...action, compromised: undefined }, page, checks });
     const passed = checks.every((c) => c.ok);
     const record = { pk: userPk(owner), sk: `ACTION#${id()}`, owner: norm(owner), mandateId, task, action, summary: describe(action), checks, ai, at: now() };
     record.id = record.sk.slice(7);
