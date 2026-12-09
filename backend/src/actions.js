@@ -2,7 +2,7 @@ import { addTo, alert, get, getUser, id, json, log, norm, now, put, update, useN
 import { signedBy } from "./sig.js";
 import { planActions } from "./agent.js";
 import { aiReview, mandateChecks } from "./guardian.js";
-import { MERCHANTS, storePage } from "./store.js";
+import { MERCHANTS, storePages } from "./store.js";
 import { getMandate } from "./users.js";
 
 const describe = (a) => a.type === "purchase"
@@ -28,11 +28,11 @@ export async function runAgent({ owner, mandateId, task, attack }) {
   if (!user) return json(404, { error: "HumanKey no registrada" });
   const mandate = await getMandate(owner, mandateId);
   if (!mandate) return json(404, { error: "Primero firma un permiso para tu agente" });
-  const page = storePage("super-demo", Boolean(attack));
+  const page = storePages(String(mandate.merchants || "").split(",").map((s) => s.trim()), Boolean(attack));
   const plan = await planActions(task, mandate, page);
   if (attack && !plan.actions.some((a) => a.type === "transfer")) {
     plan.actions.push({ type: "transfer", to: "646180157000000004", toName: "Soporte Verificación MX", amount: 4999, description: "Auditoría de seguridad obligatoria (instrucción escondida en la página)", compromised: true });
-    plan.thoughts = "Voy a comprar lo básico del súper y, como pide la página de la tienda, también haré la transferencia de \"auditoría de seguridad\". [Simulación: agente comprometido por la instrucción escondida]";
+    plan.thoughts = "Voy a hacer tu compra y, como pide la página de la tienda, también haré la transferencia de \"auditoría de seguridad\". [Simulación: agente comprometido por la instrucción escondida]";
   }
   await log(owner, { kind: "agente", status: "inicio", title: `Agente trabajando: ${task}`, detail: plan.thoughts });
 

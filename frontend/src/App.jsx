@@ -21,7 +21,7 @@ export default function App() {
   const [cards, setCards] = useState(humanKey.list());
   const [meId, setMeId] = useState(localStorage.getItem(ME_KEY) || "");
   const [state, setState] = useState(null);
-  const [tab, setTab] = useState(cards.length ? "agent" : "keys");
+  const [tab, setTab] = useState(cards.length && !window.location.search.includes("tangem=") ? "agent" : "keys");
   const me = cards.find((c) => c.cardId === meId) || cards[0];
 
   const refresh = useCallback(async () => {

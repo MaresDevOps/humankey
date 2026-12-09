@@ -40,7 +40,7 @@ export default function Permissions({ me, state, refresh }) {
         {state.mandates.map((m) => (
           <li key={m.id}>
             <div className="step-head"><b>{m.summary || m.category}</b><span className={`pill ${m.revoked ? "rojo" : m.expiresAt < Date.now() ? "amarillo" : "ok"}`}>{m.revoked ? "revocado" : m.expiresAt < Date.now() ? "vencido" : "activo"}</span></div>
-            <small className="muted">Gastado {money(m.spent)} de {money(m.maxTotal)} · por compra {money(m.maxPerTx)} · {m.merchants} · vence {new Date(m.expiresAt).toLocaleDateString("es-MX")}</small>
+            <small className="muted">Gastado {money(m.spent)} de {money(m.maxTotal)} · por compra {money(m.maxPerTx)} · {m.merchantNames || m.merchants} · vence {new Date(m.expiresAt).toLocaleDateString("es-MX")}</small>
             <div className="mono muted sig">Firma: {m.signature.slice(0, 26)}…</div>
           </li>
         ))}

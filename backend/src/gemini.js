@@ -1,4 +1,4 @@
-const MODELS = [process.env.GEMINI_MODEL || "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+const MODELS = [process.env.GEMINI_MODEL || "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
 const RETRYABLE = new Set([429, 500, 503, 504]);
 
 async function callModel(model, prompt, json) {

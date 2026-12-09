@@ -120,3 +120,18 @@ img, audio, video { max-width: 100%; }
   .sheet { border-radius: 18px; border: 1px solid var(--line); border-top-width: 3px; max-width: 520px; }
   section { max-width: 760px; margin: 0 auto; }
 }
+
+/* Tangem real */
+.panel { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 24px; background: var(--panel); }
+.panel h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.panel .form { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.panel .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.panel .center img { display: block; margin: 12px auto; background: #fff; border-radius: 8px; padding: 6px; }
+.panel a.primary { display: inline-block; text-decoration: none; padding: 12px 18px; border-radius: 12px; }
+.ok { color: var(--green); }
+button.link { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 6px 0; width: auto; }
+.panel a.primary { background: var(--accent); color: #0b1220; font-weight: 600; }
+.panel .form label { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.chip { width: auto; font-size: 12px; padding: 6px 10px; border-radius: 999px; }
+.chip.active { border-color: var(--accent); color: var(--accent); }

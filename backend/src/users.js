@@ -1,3 +1,4 @@
+import { merchantNames } from "./store.js";
 import { alert, get, getUser, json, log, norm, now, put, query, update, useNonce, userPk } from "./db.js";
 import { signedBy } from "./sig.js";
 
@@ -23,7 +24,7 @@ export async function userState(address) {
   ]);
   return json(200, {
     user,
-    mandates: mandates.sort((a, b) => b.createdAt - a.createdAt),
+    mandates: mandates.sort((a, b) => b.createdAt - a.createdAt).map((m) => ({ ...m, merchantNames: merchantNames(m.merchants) })),
     pending: actions.filter((a) => a.status === "pendiente").sort((a, b) => b.at - a.at),
     incomingChallenges: challenges.filter((c) => c.role === "target").sort((a, b) => b.createdAt - a.createdAt),
   });

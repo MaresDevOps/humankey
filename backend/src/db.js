@@ -1,5 +1,5 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { SNSClient, PublishCommand } from "@aws-sdk/client-sns";
 
 export const TABLE = process.env.TABLE_NAME;
@@ -57,6 +57,10 @@ export async function useNonce(nonce) {
 }
 
 export const userPk = (addr) => `USER#${norm(addr)}`;
+export async function remove(pk, sk) {
+  await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { pk, sk } }));
+}
+
 export const getUser = (addr) => get(userPk(addr), "PROFILE");
 
 export async function log(owner, entry) {

@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+export const API_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 
 async function request(method, path, body) {
   const res = await fetch(`${API_URL}${path}`, {
@@ -24,5 +24,9 @@ export const api = {
   challenge: (requester, target, claimedName, context) => request("POST", "/challenges", { requester, target, claimedName, context }),
   getChallenge: (id) => request("GET", `/challenges/${id}`),
   respond: (id, body) => request("POST", `/challenges/${id}/respond`, body),
-  store: () => request("GET", "/store"),
+  store: (merchants) => request("GET", `/store${merchants ? `?merchants=${encodeURIComponent(merchants)}` : ""}`),
+  tangemStatus: (address) => request("GET", `/users/${address}/tangem`),
+  tangemDisconnect: (address) => request("POST", `/users/${address}/tangem/disconnect`, {}),
+  tangemSend: (body) => request("POST", "/tangem/send", body),
+  tangemTx: (address, intentId) => request("GET", `/tangem/tx/${intentId}?user=${address}`),
 };

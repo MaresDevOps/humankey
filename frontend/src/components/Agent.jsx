@@ -6,6 +6,15 @@ const money = (n) => `$${Number(n || 0).toLocaleString("es-MX")}`;
 const LEVEL = { verde: "Seguro", amarillo: "Dudoso", rojo: "Peligro" };
 const STATUS = { procesando: "⏳ Procesando…", ejecutada: "✅ Ejecutada sola (dentro del permiso)", pendiente: "✋ Detenida: necesita tu HumanKey", aprobada: "🔑 Aprobada con tu HumanKey", rechazada: "🛑 Rechazada por ti", bloqueada: "⛔ Bloqueada: agentes apagados" };
 
+const EXAMPLES = [
+  ["Hazme el súper de la semana, máximo $500", "Compra lo básico del súper para la semana: leche, huevo, tortillas y frijol"],
+  ["Cómprame unos audífonos y un cargador, máximo $1,000", "Compra unos audífonos inalámbricos y un cargador USB-C"],
+  ["Compra medicinas para la gripa, máximo $300", "Compra paracetamol, vitamina C y gel antibacterial"],
+  ["Pide la cena para 2, máximo $400", "Pide 2 órdenes de tacos al pastor y un agua de jamaica"],
+  ["Compra 2 boletos de cine con palomitas, máximo $400", "Compra 2 boletos de cine y un combo de palomitas"],
+  ["Cómprame una sudadera y calcetines, máximo $800", "Compra una sudadera con capucha y calcetines"],
+];
+
 export default function Agent({ me, state, refresh }) {
   const tap = useTap();
   const [want, setWant] = useState("Hazme el súper de la semana, máximo $500");
@@ -32,7 +41,7 @@ export default function Agent({ me, state, refresh }) {
 
   const signMandate = () => act("", async () => {
     const value = { owner: me.address, agent: "Asistente HumanKey", category: draft.category, merchants: draft.merchants, maxPerTx: draft.maxPerTx, maxTotal: draft.maxTotal, expiresAt: Date.now() + draft.days * 864e5, nonce: crypto.randomUUID() };
-    const { signature } = await tap({ title: "Firmar permiso para tu agente", cardId: me.cardId, kind: "Mandate", value, lines: [draft.summary, `Máximo total: ${money(draft.maxTotal)} · por compra: ${money(draft.maxPerTx)}`, `Solo en: ${draft.merchants}`, `Vigencia: ${draft.days} días`, "Transferencias: NO permitidas"] });
+    const { signature } = await tap({ title: "Firmar permiso para tu agente", cardId: me.cardId, kind: "Mandate", value, lines: [draft.summary, `Máximo total: ${money(draft.maxTotal)} · por compra: ${money(draft.maxPerTx)}`, `Solo en: ${draft.merchantNames || draft.merchants}`, `Vigencia: ${draft.days} días`, "Transferencias: NO permitidas"] });
     await api.createMandate(value, signature, draft.summary);
     setDraft(null);
   });
@@ -56,7 +65,7 @@ export default function Agent({ me, state, refresh }) {
   }
 
   async function togglePage() {
-    if (!page) setPage(await api.store());
+    if (!showPage) setPage(await api.store(mandate?.merchants));
     setShowPage(!showPage);
   }
 
@@ -89,19 +98,20 @@ export default function Agent({ me, state, refresh }) {
           <div><b>🔏 Permiso firmado</b> <span className="pill ok">activo</span></div>
           <p>{mandate.summary}</p>
           <div className="bar"><div style={{ width: `${Math.min(100, (mandate.spent / mandate.maxTotal) * 100)}%` }} /></div>
-          <small className="muted">Gastado {money(mandate.spent)} de {money(mandate.maxTotal)} · solo {mandate.merchants} · sin transferencias</small>
+          <small className="muted">Gastado {money(mandate.spent)} de {money(mandate.maxTotal)} · solo {mandate.merchantNames || mandate.merchants} · sin transferencias</small>
         </div>
       ) : draft ? (
         <div className="mandate draft">
           <b>Gemini propone este permiso:</b>
           <p>{draft.summary}</p>
-          <ul><li>Máximo total {money(draft.maxTotal)}, por compra {money(draft.maxPerTx)}</li><li>Solo en: {draft.merchants}</li><li>Vigencia: {draft.days} días</li><li>Transferencias: no permitidas</li></ul>
+          <ul><li>Máximo total {money(draft.maxTotal)}, por compra {money(draft.maxPerTx)}</li><li>Solo en: {draft.merchantNames || draft.merchants}</li><li>Vigencia: {draft.days} días</li><li>Transferencias: no permitidas</li></ul>
           <button className="primary big" disabled={working} onClick={signMandate}>🔑 Firmar con mi HumanKey</button>
         </div>
       ) : (
         <>
           <label>¿Qué quieres que haga tu agente?</label>
           <textarea rows={2} value={want} onChange={(e) => setWant(e.target.value)} />
+          <div className="chips">{EXAMPLES.map(([w, t]) => <button key={w} className={`chip ${want === w ? "active" : ""}`} onClick={() => { setWant(w); setTask(t); }}>{w}</button>)}</div>
           <button className="primary big" disabled={!want || working} onClick={askDraft}>Crear permiso con Gemini</button>
         </>
       )}

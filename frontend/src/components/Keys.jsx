@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { humanKey } from "../key/humanKey.js";
+import TangemReal from "./TangemReal.jsx";
 
 export default function Keys({ me, onChange }) {
   const [alias, setAlias] = useState("");
@@ -43,6 +44,7 @@ export default function Keys({ me, onChange }) {
         <button disabled={!alias || busy} onClick={() => run(async () => { await create(alias); setAlias(""); })}>Crear tarjeta</button>
       </div>
       {error && <p className="error">{error}</p>}
+      <TangemReal me={me} />
     </section>
   );
 }
