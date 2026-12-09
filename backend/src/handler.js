@@ -1,12 +1,12 @@
 import { json } from "./db.js";
-import { createMandate, registerUser, setKill, userLog, userState } from "./users.js";
+import { certificate, createMandate, registerUser, setKill, userLog, userState } from "./users.js";
 import { decide, runAgent } from "./actions.js";
 import { draftMandate } from "./agent.js";
 import { analyzeMessage, createChallenge, getChallenge, respondChallenge } from "./verify.js";
 import { MERCHANTS, storePages } from "./store.js";
 import { callback, clientMetadata, disconnect, login, tangemSend, tangemStatus, tangemTxStatus } from "./tangem.js";
 
-const KEYWORDS = new Set(["users", "mandates", "agent", "actions", "verify", "challenges", "store", "health"]);
+const KEYWORDS = new Set(["users", "mandates", "agent", "actions", "verify", "challenges", "store", "health", "certs"]);
 
 export async function handler(event) {
   const method = event.requestContext?.http?.method || event.httpMethod;
@@ -33,6 +33,7 @@ export async function handler(event) {
       case "POST /users/:id/kill": return await setKill(seg[1], body);
       case "POST /mandates/draft": return json(200, await draftMandate(String(body.text || "")));
       case "POST /mandates": return await createMandate(body);
+      case "GET /certs/:id": return await certificate(seg[1]);
       case "POST /agent/run": return await runAgent(body);
       case "POST /actions/:id/decision": return await decide(seg[1], body);
       case "POST /verify/analyze": return await analyzeMessage(body);

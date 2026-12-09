@@ -8,6 +8,7 @@ import Verify from "./components/Verify.jsx";
 import Log from "./components/Log.jsx";
 import Keys from "./components/Keys.jsx";
 import WcSheet from "./components/WcSheet.jsx";
+import CertPage from "./components/Cert.jsx";
 
 const TABS = [
   { id: "agent", label: "Agente", icon: "🤖" },
@@ -18,7 +19,13 @@ const TABS = [
 ];
 const ME_KEY = "humankey.me";
 
+const CERT = new URLSearchParams(window.location.search).get("cert");
+
 export default function App() {
+  return CERT ? <CertPage id={CERT} /> : <Main />;
+}
+
+function Main() {
   const [cards, setCards] = useState(humanKey.list());
   const [meId, setMeId] = useState(localStorage.getItem(ME_KEY) || "");
   const [state, setState] = useState(null);

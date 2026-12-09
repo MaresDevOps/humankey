@@ -1,6 +1,7 @@
 import { merchantNames } from "./store.js";
 import { alert, get, getUser, json, log, norm, now, put, query, update, useNonce, userPk } from "./db.js";
-import { signedBy } from "./sig.js";
+import { createHash } from "node:crypto";
+import { signedBy, signedChain } from "./sig.js";
 
 export const STARTING_BALANCE = 10000;
 const FRESH_MS = 2 * 60 * 1000;
@@ -74,4 +75,19 @@ export async function setKill(address, { value, signature }) {
 
 export async function getMandate(owner, mandateId) {
   return get(userPk(owner), `MANDATE#${mandateId}`);
+}
+
+export async function certificate(id) {
+  const [owner, mandateId] = String(id || "").split("_");
+  if (!/^0x[0-9a-fA-F]{40}$/.test(owner || "") || !mandateId) return json(400, { error: "Certificado inválido" });
+  const [user, m] = await Promise.all([getUser(owner), getMandate(owner, mandateId)]);
+  if (!user || !m) return json(404, { error: "Este certificado no existe" });
+  const chainId = signedChain("Mandate", m.signedValue, m.signature, owner);
+  const tokenId = createHash("sha256").update(m.signature).digest("hex").slice(0, 12).toUpperCase();
+  return json(200, {
+    id, tokenId, valid: chainId > 0, chainId, signer: chainId === 80002 ? "Simulador HumanKey" : chainId ? "Tangem real (WalletConnect)" : "Desconocido",
+    owner: m.owner, alias: user.alias, summary: m.summary || m.category, category: m.category, merchants: m.merchants, merchantNames: merchantNames(m.merchants),
+    maxTotal: m.maxTotal, maxPerTx: m.maxPerTx, spent: m.spent, expiresAt: m.expiresAt, revoked: m.revoked, createdAt: m.createdAt,
+    signature: m.signature, signedValue: m.signedValue,
+  });
 }

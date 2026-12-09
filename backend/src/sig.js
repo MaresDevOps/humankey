@@ -46,3 +46,14 @@ export function signedBy(kind, value, signature, expected) {
     }
   });
 }
+
+export function signedChain(kind, value, signature, expected) {
+  const hit = DOMAINS.find((domain) => {
+    try {
+      return norm(verifyTypedData(domain, { [kind]: TYPES[kind] }, value, signature)) === norm(expected);
+    } catch {
+      return false;
+    }
+  });
+  return hit ? hit.chainId : 0;
+}
