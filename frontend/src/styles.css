@@ -88,3 +88,35 @@ button.big { width: 100%; margin-top: 20px; padding: 16px; font-size: 18px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .incoming { margin-bottom: 16px; }
 textarea { resize: vertical; }
+
+/* Responsive */
+.mono, .page, .sig { overflow-wrap: anywhere; word-break: break-word; }
+.header { flex-wrap: wrap; gap: 8px; }
+.row { flex-wrap: wrap; } .row > button, .row > label { min-width: 140px; }
+.step-head { flex-wrap: wrap; }
+.card-item { flex-wrap: wrap; } .card-item .grow { min-width: 0; }
+.tangem-card { width: min(200px, 42vw); }
+.tabs { padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { font-size: 11px; min-width: 0; }
+img, audio, video { max-width: 100%; }
+@media (max-width: 380px) {
+  .main { padding: 14px; padding-bottom: 96px; }
+  .brand { font-size: 18px; }
+  .balance b { font-size: 22px; }
+  .tabs button span { font-size: 18px; }
+  .tabs button { font-size: 10px; }
+}
+@media (min-width: 900px) {
+  .app { max-width: 1040px; }
+  .header { padding: 18px 32px; }
+  .tabs { position: sticky; top: 0; bottom: auto; left: auto; transform: none; max-width: none; z-index: 5; border-top: none; border-bottom: 1px solid var(--line); order: -1; }
+  .header { order: -2; }
+  .tabs button { flex-direction: row; justify-content: center; gap: 8px; font-size: 14px; padding: 14px 0; }
+  .tabs button span { font-size: 18px; }
+  .badge { top: 6px; right: 12%; }
+  .main { padding: 28px 32px; }
+  .locks { grid-template-columns: 1fr 1fr; }
+  .overlay { align-items: center; }
+  .sheet { border-radius: 18px; border: 1px solid var(--line); border-top-width: 3px; max-width: 520px; }
+  section { max-width: 760px; margin: 0 auto; }
+}
