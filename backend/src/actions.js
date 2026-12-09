@@ -47,7 +47,7 @@ export async function runAgent({ owner, mandateId, task, attack }) {
     const passed = checks.every((c) => c.ok);
     if (!passed && ai.level === "verde") {
       const broken = checks.filter((c) => !c.ok).map((c) => c.label.toLowerCase()).join(", ");
-      ai = { ...ai, level: "amarillo", explanation: `La compra parece normal, pero rompe tu permiso firmado (${broken}). Solo se hace si tocas tu HumanKey.` };
+      ai = { ...ai, level: "amarillo", reasons: checks.filter((c) => !c.ok).map((c) => `Rompe tu permiso: ${c.label.toLowerCase()} ${c.detail || ""}`.trim()), explanation: `La compra parece normal, pero rompe tu permiso firmado (${broken}). Solo se hace si tocas tu HumanKey.` };
     }
     const record = { pk: userPk(owner), sk: `ACTION#${id()}`, owner: norm(owner), mandateId, task, action, summary: describe(action), checks, ai, at: now() };
     record.id = record.sk.slice(7);
