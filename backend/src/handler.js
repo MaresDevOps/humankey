@@ -11,6 +11,7 @@ export async function handler(event) {
   const method = event.requestContext?.http?.method || event.httpMethod;
   const path = event.rawPath || event.path || "/";
   const seg = path.split("/").filter(Boolean);
+  if (method === "OPTIONS") return { statusCode: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type" }, body: "" };
   try {
     const raw = event.body ? (event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : "{}";
     const body = JSON.parse(raw || "{}");
