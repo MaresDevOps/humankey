@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { cancelTangem } from "../key/walletConnect.js";
 
+const android = /Android/i.test(navigator.userAgent);
+const tangemLink = (path) => android ? `intent://${path}#Intent;scheme=tangem;package=com.tangem.wallet;end` : `tangem://${path}`;
+
 export default function WcSheet() {
   const [st, setSt] = useState(null);
   const [qr, setQr] = useState("");
@@ -36,7 +39,7 @@ export default function WcSheet() {
             {qr ? <img className="wc-qr" src={qr} alt="QR de WalletConnect" /> : <p className="muted center"><span className="spinner" /> Generando QR…</p>}
             {st.uri && (
               <>
-                <a className="btn primary big" href={`tangem://wc?uri=${enc}`}>Abrir en la app de Tangem</a>
+                <a className="btn primary big" href={tangemLink(`wc?uri=${enc}`)}>Abrir en la app de Tangem</a>
                 <a className="btn ghost big" href={st.uri}>Abrir con otra app de cartera</a>
                 <button className="ghost big" onClick={async () => { await navigator.clipboard.writeText(st.uri); setCopied(true); }}>{copied ? "Enlace copiado ✓" : "Copiar enlace de WalletConnect"}</button>
               </>
@@ -44,8 +47,8 @@ export default function WcSheet() {
           </>
         ) : (
           <>
-            <p className="muted center">Abre la app de Tangem, revisa lo que vas a firmar y toca tu tarjeta. La firma regresa sola a HumanKey.</p>
-            <a className="btn primary big" href="tangem://">Abrir la app de Tangem</a>
+            <p className="muted center">Abre la app de Tangem, revisa lo que vas a firmar, mantén presionado «Tap and hold» y acerca tu tarjeta a la parte de atrás del celular (NFC encendido). La firma regresa sola a HumanKey.</p>
+            <a className="btn primary big" href={tangemLink("")}>Abrir la app de Tangem</a>
           </>
         )}
         <button className="ghost big" onClick={cancelTangem}>Cancelar</button>
