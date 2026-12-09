@@ -24,7 +24,15 @@ async function getProvider() {
 
 async function session() {
   const p = await getProvider();
-  if (!p.session) await p.connect();
+  if (!p.session) {
+    try {
+      await p.connect();
+    } catch (e) {
+      provider = null;
+      const msg = String(e?.message || e);
+      throw new Error(/reset|closed|rejected|User/i.test(msg) ? "Cerraste la conexión con Tangem. No se firmó nada." : `No se pudo conectar con Tangem: ${msg}`);
+    }
+  }
   return p;
 }
 

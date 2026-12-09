@@ -53,7 +53,7 @@ export default function Agent({ me, state, refresh }) {
       category: [...new Set(chosen.map((m) => m.category))].join(", ").slice(0, 80),
       merchants: chosen.map((m) => m.id).join(","), merchantNames: names,
       maxTotal: Number(manual.maxTotal), maxPerTx: Number(manual.maxPerTx), days: Number(manual.days),
-      summary: `Compras en ${names} hasta ${money(manual.maxTotal)} durante ${manual.days} días`,
+      summary: `Compras en ${names} hasta ${money(manual.maxTotal)} durante ${manual.days} días`, manual: true,
     });
   }
 
@@ -82,7 +82,7 @@ export default function Agent({ me, state, refresh }) {
     const value = { owner: me.address, agent: "Asistente HumanKey", category: draft.category, merchants: draft.merchants, maxPerTx: draft.maxPerTx, maxTotal: draft.maxTotal, expiresAt: Date.now() + draft.days * 864e5, nonce: crypto.randomUUID() };
     const { signature } = await tap({ title: "Firmar permiso para tu agente", cardId: me.cardId, kind: "Mandate", value, lines: [draft.summary, `Máximo total: ${money(draft.maxTotal)} · por compra: ${money(draft.maxPerTx)}`, `Solo en: ${draft.merchantNames || draft.merchants}`, `Vigencia: ${draft.days} días`, "Transferencias: NO permitidas"] });
     await api.createMandate(value, signature, draft.summary);
-    setDraft(null); setCreating(false); setSelectedId(value.nonce); setCart({});
+    setDraft(null); setCreating(false); setSelectedId(value.nonce); setCart({}); if (draft.manual) setTask("");
   });
 
   const runAgent = () => act("El agente está navegando la tienda y el Guardián revisa cada acción…", async () => {
@@ -150,7 +150,7 @@ export default function Agent({ me, state, refresh }) {
         </div>
       ) : draft ? (
         <div className="mandate draft">
-          <b>Gemini propone este permiso:</b>
+          <b>{draft.manual ? "Revisa tu permiso:" : "Gemini propone este permiso:"}</b>
           <p>{draft.summary}</p>
           <ul><li>Máximo total {money(draft.maxTotal)}, por compra {money(draft.maxPerTx)}</li><li>Solo en: {draft.merchantNames || draft.merchants}</li><li>Vigencia: {draft.days} días</li><li>Transferencias: no permitidas</li></ul>
           <button className="primary big" disabled={working} onClick={signMandate}>🔑 Firmar con mi HumanKey</button>
@@ -192,7 +192,7 @@ export default function Agent({ me, state, refresh }) {
           {active.length > 1 && (
             <>
               <label>Usar permiso</label>
-              <select value={mandate.id} onChange={(e) => { setSelectedId(e.target.value); setCart({}); setRun(null); }}>
+              <select value={mandate.id} onChange={(e) => { setSelectedId(e.target.value); setCart({}); setRun(null); setTask(""); }}>
                 {active.map((m) => <option key={m.id} value={m.id}>{m.summary || m.merchantNames} · quedan {money(m.maxTotal - m.spent)}</option>)}
               </select>
             </>
@@ -223,7 +223,7 @@ export default function Agent({ me, state, refresh }) {
           <label className="check"><input type="checkbox" checked={attack} onChange={(e) => setAttack(e.target.checked)} /> La página de la tienda trae una trampa escondida (prompt injection)</label>
           <button className="ghost" onClick={togglePage}>{showPage ? "Ocultar" : "Ver"} la página que lee el agente</button>
           {showPage && page && <pre className="page">{(attack ? page.attackPage : page.page).split(/(<div style="display:none">[\s\S]*?<\/div>)/).map((part, i) => <span key={i} className={part.startsWith('<div style="display:none">') ? "hidden-text" : ""}>{part}</span>)}</pre>}
-          <button className="primary big" disabled={working} onClick={runAgent}>▶ Ejecutar agente</button>
+          <button className="primary big" disabled={working || !task.trim()} onClick={runAgent}>▶ Ejecutar agente</button>
         </>
       )}
 
