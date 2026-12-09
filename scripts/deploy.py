@@ -154,6 +154,10 @@ def site(api_url):
         if e.response["Error"]["Code"] not in ("BucketAlreadyOwnedByYou",):
             raise
     os.environ["VITE_API_URL"] = api_url
+    if os.environ.get("WC_PROJECT_ID") and not os.environ.get("VITE_WC_PROJECT_ID"):
+        os.environ["VITE_WC_PROJECT_ID"] = os.environ["WC_PROJECT_ID"]
+    if not os.environ.get("VITE_WC_PROJECT_ID"):
+        print("AVISO: sin VITE_WC_PROJECT_ID, Tangem real no podrá conectarse")
     node("node_modules/vite/bin/vite.js", "build", cwd=ROOT / "frontend")
     dist = ROOT / "frontend/dist"
     for f in dist.rglob("*"):
