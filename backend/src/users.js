@@ -67,7 +67,7 @@ export async function setKill(address, { value, signature }) {
     await Promise.all(pending.map((a) => update(a.pk, a.sk, { status: "bloqueada", resolvedAt: now() })));
     await alert("HumanKey: agentes apagados", `${user.alias} apagó a todos sus agentes con su HumanKey. Permisos revocados: ${revoked}.`);
   }
-  await log(address, { kind: "apagado", status: kill ? "apagado" : "reactivado", title: kill ? "Botón de apagado: todos los agentes sin permisos" : "Agentes reactivados", detail: kill ? `${revoked} permisos revocados` : "Se necesitan permisos nuevos", signature });
+  await log(address, { kind: "apagado", status: kill ? "apagado" : "reactivado", title: kill ? "Botón de apagado: todos los agentes sin permisos" : "Agentes reactivados", detail: kill ? `${revoked} ${revoked === 1 ? "permiso revocado" : "permisos revocados"}` : "Se necesitan permisos nuevos", signature });
   return json(200, { user, revoked });
 }
 

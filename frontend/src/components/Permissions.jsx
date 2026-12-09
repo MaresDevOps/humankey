@@ -32,7 +32,7 @@ export default function Permissions({ me, state, refresh }) {
         <span>{killed ? "▶" : "⏻"}</span>{killed ? "Reactivar agentes" : "Apagar a todos mis agentes"}
       </button>
       <p className="muted center">{killed ? "Tus agentes están apagados." : "Un toque de tu HumanKey revoca todo al instante, sin contraseñas que te puedan robar."}</p>
-      {done && <p className="center">{done.user.killed ? `Listo: ${done.revoked} permisos revocados.` : "Agentes reactivados. Firma un permiso nuevo para usarlos."}</p>}
+      {done && <p className="center">{done.user.killed ? `Listo: ${done.revoked} ${done.revoked === 1 ? "permiso revocado" : "permisos revocados"}.` : "Agentes reactivados. Firma un permiso nuevo para usarlos."}</p>}
       {error && <p className="error center">{error}</p>}
       <ul className="list">
         {state.mandates.map((m) => (

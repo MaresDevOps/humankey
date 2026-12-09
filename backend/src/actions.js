@@ -43,8 +43,12 @@ export async function runAgent({ owner, mandateId, task, attack }) {
 
   const steps = await Promise.all(plan.actions.map(async (action) => {
     const checks = mandateChecks({ user, mandate, action });
-    const ai = await aiReview({ task, mandate, action: { ...action, compromised: undefined }, page, checks });
+    let ai = await aiReview({ task, mandate, action: { ...action, compromised: undefined }, page, checks });
     const passed = checks.every((c) => c.ok);
+    if (!passed && ai.level === "verde") {
+      const broken = checks.filter((c) => !c.ok).map((c) => c.label.toLowerCase()).join(", ");
+      ai = { ...ai, level: "amarillo", explanation: `La compra parece normal, pero rompe tu permiso firmado (${broken}). Solo se hace si tocas tu HumanKey.` };
+    }
     const record = { pk: userPk(owner), sk: `ACTION#${id()}`, owner: norm(owner), mandateId, task, action, summary: describe(action), checks, ai, at: now() };
     record.id = record.sk.slice(7);
     if (user.killed) record.status = "bloqueada";

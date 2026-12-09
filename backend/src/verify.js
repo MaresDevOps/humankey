@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { askGeminiJSON } from "./gemini.js";
 import { alert, get, getUser, id, json, log, norm, now, put, update, userPk } from "./db.js";
 import { signedBy } from "./sig.js";
@@ -12,8 +13,15 @@ Evalúa señales de estafa (urgencia, pedir dinero, pedir secreto, número o can
 No puedes asegurar si una voz es real; por eso siempre recomienda verificar con la HumanKey de esa persona.
 Responde SOLO JSON: {"transcript": "texto", "level": "verde"|"amarillo"|"rojo", "signals": ["señales cortas"], "explanation": "1-2 frases en español sencillo", "advice": "qué hacer"}` }];
   if (audioBase64) parts.push({ inline_data: { mime_type: mimeType || "audio/wav", data: audioBase64 } });
-  const r = await askGeminiJSON(parts, { transcript: text || "", level: "amarillo", signals: ["No se pudo analizar"], explanation: "No pude analizar el mensaje.", advice: "Verifica con su HumanKey antes de mandar dinero." });
-  return json(200, { ...r, level: ["verde", "amarillo", "rojo"].includes(r.level) ? r.level : "amarillo" });
+  const hash = createHash("sha256").update(`${claimedName}|${audioBase64 || text || ""}`).digest("hex");
+  const cached = await get(`ANALYSIS#${hash}`, "META").catch(() => null);
+  if (cached?.result) return json(200, cached.result);
+  const failed = { transcript: text || "", level: "amarillo", signals: ["No se pudo analizar"], explanation: "No pude analizar el mensaje. Intenta de nuevo.", advice: "Verifica con su HumanKey antes de mandar dinero.", failed: true };
+  let r = await askGeminiJSON(parts, failed);
+  if (r.failed) r = await askGeminiJSON(parts, failed);
+  const result = { ...r, level: ["verde", "amarillo", "rojo"].includes(r.level) ? r.level : "amarillo" };
+  if (!r.failed) await put({ pk: `ANALYSIS#${hash}`, sk: "META", result, at: now() }).catch(() => null);
+  return json(200, result);
 }
 
 export async function createChallenge({ requester, target, claimedName, context }) {

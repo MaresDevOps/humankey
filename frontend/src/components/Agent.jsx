@@ -57,6 +57,22 @@ export default function Agent({ me, state, refresh }) {
     setShowPage(!showPage);
   }
 
+  const inRun = new Set((run?.steps || []).map((x) => x.id));
+  const waiting = (state?.pending || []).filter((x) => !inRun.has(x.id));
+  const renderStep = (s) => (
+            <div key={s.id} className={`step ${s.ai.level}`}>
+              <div className="step-head"><b>{s.summary}</b><span className={`pill ${s.ai.level}`}>{LEVEL[s.ai.level]}</span></div>
+              {s.action.items && <small className="muted">{s.action.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</small>}
+              <div className="locks">
+                <div><b>Candado 1 · Permiso firmado</b>{s.checks.map((c) => <div key={c.label} className={c.ok ? "ok" : "bad"}>{c.ok ? "✓" : "✗"} {c.label} <small>{c.detail}</small></div>)}</div>
+                <div><b>Candado 2 · Guardián Gemini</b><p>{s.ai.explanation}</p>{s.ai.reasons.map((r) => <div key={r} className="muted">• {r}</div>)}</div>
+              </div>
+              <div className="status">{STATUS[s.status]}</div>
+              {s.status === "pendiente" && (
+                <div className="row"><button className="danger-btn" onClick={() => reject(s)}>Rechazar</button><button onClick={() => approve(s)}>Aprobar con toque</button></div>
+              )}
+            </div>);
+
   if (!me) return <p className="muted">Primero crea tu HumanKey en la pestaña Llaves.</p>;
 
   return (
@@ -102,23 +118,17 @@ export default function Agent({ me, state, refresh }) {
       {busy && <p className="muted center"><span className="spinner" /> {busy}</p>}
       {error && <p className="error">{error}</p>}
 
+      {waiting.length > 0 && (
+        <div className="run">
+          <h3>✋ Esperando tu HumanKey</h3>
+          {waiting.map(renderStep)}
+        </div>
+      )}
+
       {run && (
         <div className="run">
           <div className="bubble ai">🤖 {run.thoughts}</div>
-          {run.steps.map((s) => (
-            <div key={s.id} className={`step ${s.ai.level}`}>
-              <div className="step-head"><b>{s.summary}</b><span className={`pill ${s.ai.level}`}>{LEVEL[s.ai.level]}</span></div>
-              {s.action.items && <small className="muted">{s.action.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</small>}
-              <div className="locks">
-                <div><b>Candado 1 · Permiso firmado</b>{s.checks.map((c) => <div key={c.label} className={c.ok ? "ok" : "bad"}>{c.ok ? "✓" : "✗"} {c.label} <small>{c.detail}</small></div>)}</div>
-                <div><b>Candado 2 · Guardián Gemini</b><p>{s.ai.explanation}</p>{s.ai.reasons.map((r) => <div key={r} className="muted">• {r}</div>)}</div>
-              </div>
-              <div className="status">{STATUS[s.status]}</div>
-              {s.status === "pendiente" && (
-                <div className="row"><button className="danger-btn" onClick={() => reject(s)}>Rechazar</button><button onClick={() => approve(s)}>Aprobar con toque</button></div>
-              )}
-            </div>
-          ))}
+          {run.steps.map(renderStep)}
         </div>
       )}
     </section>
