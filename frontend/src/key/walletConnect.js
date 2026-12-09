@@ -18,8 +18,8 @@ async function getProvider() {
     projectId: WC_PROJECT_ID,
     optionalChains: [1, 137],
     showQrModal: false,
-    methods: ["eth_signTypedData_v4", "personal_sign"],
-    events: ["accountsChanged", "chainChanged"],
+    optionalMethods: ["eth_signTypedData_v4", "personal_sign", "eth_accounts", "eth_requestAccounts"],
+    optionalEvents: ["accountsChanged", "chainChanged"],
     metadata: { name: "HumanKey", description: "Tu IA propone. Tu llave humana decide.", url: window.location.origin, icons: [] },
   });
   provider.on("display_uri", (uri) => emit({ mode: "pair", uri }));
@@ -56,11 +56,16 @@ export async function connectTangem() {
 
 export async function signTypedTangem(address, kind, value) {
   const p = await session();
-  const chainId = [1, 137].includes(Number(p.chainId)) ? Number(p.chainId) : 1;
+  const accounts = Object.values(p.session?.namespaces || {}).flatMap((n) => n.accounts || []);
+  const approved = accounts.find((a) => a.toLowerCase().endsWith(address.toLowerCase())) || accounts[0] || "";
+  const sessionChain = Number(approved.split(":")[1]);
+  const chainId = [1, 137].includes(sessionChain) ? sessionChain : [1, 137].includes(Number(p.chainId)) ? Number(p.chainId) : 1;
   const data = { types: { EIP712Domain: DOMAIN_TYPE, [kind]: TYPES[kind] }, domain: { ...TANGEM_DOMAIN, chainId }, primaryType: kind, message: value };
   emit({ mode: "sign" });
   try {
-    return await cancellable(p.request({ method: "eth_signTypedData_v4", params: [address, JSON.stringify(data)] }), "Cancelaste la firma en Tangem. No se firmó nada.");
+    const request = { method: "eth_signTypedData_v4", params: [address, JSON.stringify(data)] };
+    const sent = p.signer.client.request({ topic: p.session.topic, chainId: `eip155:${chainId}`, request });
+    return await cancellable(sent, "Cancelaste la firma en Tangem. No se firmó nada.");
   } catch (e) {
     const msg = String(e?.message || e);
     throw new Error(/Cancelaste|reject|denied|User/i.test(msg) ? "Cancelaste la firma en Tangem. No se firmó nada." : `Tangem no firmó: ${msg}`);

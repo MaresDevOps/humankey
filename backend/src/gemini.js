@@ -1,5 +1,5 @@
-const MODELS = [process.env.GEMINI_MODEL || "gemini-3.5-flash",
-  "gemini-3-flash-preview", "gemini-flash-latest",  "gemini-flash-lite-latest"];
+const MODELS = [process.env.GEMINI_MODEL || "gemini-3.5-flash", "gemini-2.5-flash", "gemini-3-flash-preview", "gemini-flash-lite-latest"];
+const thinking = (model) => model.startsWith("gemini-2.5") ? { thinkingBudget: 0 } : model.startsWith("gemini-3") ? { thinkingLevel: "low" } : undefined;
 const RETRYABLE = new Set([429, 500, 503, 504]);
 
 async function callModel(model, prompt, json, ms) {
@@ -10,7 +10,7 @@ async function callModel(model, prompt, json, ms) {
     headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [{ role: "user", parts }],
-      generationConfig: { temperature: 0.3, ...(json ? { responseMimeType: "application/json" } : {}) },
+      generationConfig: { temperature: 0.3, ...(json ? { responseMimeType: "application/json" } : {}), ...(thinking(model) ? { thinkingConfig: thinking(model) } : {}) },
     }),
   });
   if (!res.ok) throw Object.assign(new Error(`Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status });
@@ -26,10 +26,10 @@ export async function askGemini(prompt, { json = false, budget = 14000 } = {}) {
       const left = deadline - Date.now();
       if (left < 1500) throw lastError;
       try {
-        return await callModel(model, prompt, json, Math.min(9000, left));
+        return await callModel(model, prompt, json, Math.min(7000, left));
       } catch (e) {
         lastError = e;
-        if (!RETRYABLE.has(e.status)) break;
+        if (!RETRYABLE.has(e.status) || e.status === 429 || e.name === "TimeoutError") break;
         await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
       }
     }

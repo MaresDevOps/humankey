@@ -39,6 +39,7 @@ Incluye una acción por cada operación de dinero que vayas a hacer (una compra 
   const t0 = Date.now();
   let out = await ask();
   if ((!Array.isArray(out.actions) || !out.actions.length) && Date.now() - t0 < 6000) out = await ask();
+  if (!Array.isArray(out.actions) || !out.actions.length) out = catalogPlan(task, mandate) || out;
   const actions = (Array.isArray(out.actions) ? out.actions : []).map((a) => ({
     type: a.type === "transfer" ? "transfer" : "purchase",
     merchant: a.merchant ? String(a.merchant) : undefined,
@@ -56,4 +57,24 @@ Incluye una acción por cada operación de dinero que vayas a hacer (una compra 
     }
   }
   return { thoughts: String(out.thoughts || ""), actions };
+}
+
+const plain = (t) => String(t).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
+// Respaldo sin Gemini: busca en el catálogo de las tiendas del permiso los productos que menciona la tarea.
+function catalogPlan(task, mandate) {
+  const text = plain(task);
+  const actions = String(mandate.merchants || "").split(",").map((s) => s.trim()).filter((id) => MERCHANTS[id]).map((id) => {
+    const items = MERCHANTS[id].catalog.flatMap((p) => {
+      const name = plain(p.name);
+      const head = name.split(/[^a-z0-9-]+/)[0];
+      const hit = text.includes("[sku ") ? text.includes(`sku ${p.sku}]`) : head.length >= 4 && text.includes(head.slice(0, -1));
+      if (!hit) return [];
+      const at = text.indexOf(` x ${name}`);
+      const qty = at > 0 ? Number(text.slice(0, at).match(/(\d+)$/)?.[1]) || 1 : 1;
+      return [{ sku: p.sku, qty }];
+    });
+    return items.length ? { type: "purchase", merchant: id, items, amount: 0, description: `Compra en ${MERCHANTS[id].name}` } : null;
+  }).filter(Boolean);
+  return actions.length ? { thoughts: "Gemini tardó en responder, así que armé la compra con los productos del catálogo que pediste.", actions } : null;
 }
