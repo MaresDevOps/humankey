@@ -3,7 +3,6 @@ import QRCode from "qrcode";
 import { cancelTangem } from "../key/walletConnect.js";
 
 const android = /Android/i.test(navigator.userAgent);
-const tangemLink = (path) => android ? `intent://${path}#Intent;scheme=tangem;package=com.tangem.wallet;end` : `tangem://${path}`;
 
 export default function WcSheet() {
   const [st, setSt] = useState(null);
@@ -39,16 +38,15 @@ export default function WcSheet() {
             {qr ? <img className="wc-qr" src={qr} alt="QR de WalletConnect" /> : <p className="muted center"><span className="spinner" /> Generando QR…</p>}
             {st.uri && (
               <>
-                <a className="btn primary big" href={tangemLink(`wc?uri=${enc}`)}>Abrir en la app de Tangem</a>
-                <a className="btn ghost big" href={st.uri}>Abrir con otra app de cartera</a>
+                <a className="btn primary big" href={android ? st.uri : `tangem://wc?uri=${enc}`}>Abrir en la app de Tangem</a>
+                {!android && <a className="btn ghost big" href={st.uri}>Abrir con otra app de cartera</a>}
                 <button className="ghost big" onClick={async () => { await navigator.clipboard.writeText(st.uri); setCopied(true); }}>{copied ? "Enlace copiado ✓" : "Copiar enlace de WalletConnect"}</button>
               </>
             )}
           </>
         ) : (
           <>
-            <p className="muted center">Abre la app de Tangem, revisa lo que vas a firmar, mantén presionado «Tap and hold» y acerca tu tarjeta a la parte de atrás del celular (NFC encendido). La firma regresa sola a HumanKey.</p>
-            <a className="btn primary big" href={tangemLink("")}>Abrir la app de Tangem</a>
+            <p className="muted center"><b>Abre tú la app de Tangem</b> desde el menú de tu celular: la solicitud ya te está esperando. Revisa lo que vas a firmar, mantén presionado «Tap and hold» y confirma (si usas tarjeta física, acércala a la parte de atrás del celular con NFC encendido). La firma regresa sola a HumanKey.</p>
           </>
         )}
         <button className="ghost big" onClick={cancelTangem}>Cancelar</button>
