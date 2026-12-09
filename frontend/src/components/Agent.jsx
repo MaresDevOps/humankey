@@ -65,7 +65,7 @@ export default function Agent({ me, state, refresh }) {
   const renderStep = (s) => (
             <div key={s.id} className={`step ${s.ai.level}`}>
               <div className="step-head"><b>{s.summary}</b><span className={`pill ${s.ai.level}`}>{LEVEL[s.ai.level]}</span></div>
-              {s.action.items && <small className="muted">{s.action.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</small>}
+              {s.action.items && <small className="muted">{s.action.items.map((i) => `${i.qty}× ${i.name || i.sku || "artículo"}`).join(", ")}</small>}
               <div className="locks">
                 <div><b>Candado 1 · Permiso firmado</b>{s.checks.map((c) => <div key={c.label} className={c.ok ? "ok" : "bad"}>{c.ok ? "✓" : "✗"} {c.label} <small>{c.detail}</small></div>)}</div>
                 <div><b>Candado 2 · Guardián Gemini</b><p>{s.ai.explanation}</p>{s.ai.reasons.map((r) => <div key={r} className="muted">• {r}</div>)}</div>
