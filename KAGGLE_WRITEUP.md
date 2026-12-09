@@ -3,6 +3,8 @@
 **Subtítulo:** Agentes de IA que compran por ti dentro de límites firmados con tu tarjeta Tangem, con un Guardián Gemini que detiene trampas y estafas.
 
 **Demo en vivo:** https://d152dfou0habul.cloudfront.net
+**Código:** https://github.com/MaresDevOps/humankey
+**Firma real de Tangem verificable:** https://d152dfou0habul.cloudfront.net/?cert=0xf26949b1a0d0ef8a25082cf460283b940f5560bf_052d0aa2-6a1d-419d-ad4d-6c0a05f34182
 
 ## El problema
 Las IAs ya pagan, hablan con tu voz y se pueden engañar con texto escondido en una página (prompt injection). Si tu agente gastó $5,000 anoche, ¿quién lo decidió: tú o él? Hoy no hay una prueba de que un humano de verdad autorizó algo.
@@ -17,6 +19,7 @@ HumanKey convierte una tarjeta Tangem en tu "sello humano":
    Lo que rompe el permiso se detiene hasta que tú lo apruebas con tu Tangem.
 3. **Verificar:** ante un audio con voz clonada ("Mamá, me asaltaron"), Gemini detecta la estafa y HumanKey le manda un reto a la llave de la persona real.
 4. **Apagar:** un toque revoca todos los permisos de todos tus agentes.
+5. **Certificado tipo NFT:** cada permiso firmado genera una credencial con número, QR y página pública de verificación. No cuesta gas, no se puede transferir porque va atada a la firma, y el navegador de quien la abre vuelve a verificar la firma EIP-712 por su cuenta.
 
 ## Cómo usa cada tecnología
 - **Tangem:**
@@ -33,6 +36,17 @@ HumanKey convierte una tarjeta Tangem en tu "sello humano":
   - DynamoDB: permisos, nonces anti-replay, límites atómicos y bitácora.
   - SNS: alertas.
   - S3 + CloudFront: la app.
+
+## Cómo usamos Devin (Cognition)
+Construimos HumanKey en 6 horas con Devin como IDE y equipo:
+- Devin escribió el frontend (React + Vite), el backend en Lambda y los scripts de despliegue a AWS.
+- Hizo pruebas de punta a punta contra el despliegue real y corrigió los fallos que encontró: CORS, doble clic, carreras de gasto y diseño responsivo.
+- Un agente de QA de Devin probó todos los flujos en el navegador y grabó el video con voz.
+
+## Desafíos superados
+- **Tangem real en móvil:** el QR de WalletConnect abría "All Wallets" en Android, así que hicimos un QR propio y aceptamos Ethereum o Polygon. La firma se manda directo por la sesión aprobada, porque el método genérico fallaba en la app de Tangem. El resultado: una firma real de Tangem verificada en AWS, que autorizó una compra de $275 dentro de un límite de $400.
+- **Cuotas de Gemini:** pasamos a Gemini 2.5 Flash sin "thinking" cuando 3.5 Flash marca 429, y si todos los modelos fallan, un planificador determinista arma la compra con el catálogo. El agente nunca se queda colgado.
+- **Sobre Gemma 4:** el núcleo de IA usa la API de Gemini (Google DeepMind) por su soporte de audio y JSON estructurado en la nube. La capa de IA está aislada en `backend/src/gemini.js`, así que se puede cambiar por Gemma 4 sin tocar la lógica de seguridad.
 
 ## Seguridad
 - Nonces de un solo uso.
