@@ -9,16 +9,19 @@ export function TapProvider({ children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const resolver = useRef(null);
+  const [armed, setArmed] = useState(false);
 
   function requestTap({ title, lines = [], kind, value, cardId, danger }) {
     if (resolver.current) return Promise.reject(new Error("Ya hay una firma en curso"));
     setError(""); setBusy(false);
     setReq({ title, lines, kind, value, cardId, danger });
+    setArmed(false);
+    setTimeout(() => setArmed(true), 600);
     return new Promise((resolve, reject) => { resolver.current = { resolve, reject }; });
   }
 
   async function tap(card) {
-    if (busy) return;
+    if (busy || !armed) return;
     setBusy(true); setError("");
     try {
       const signature = await humanKey.signTyped(card.cardId, req.kind, req.value);
@@ -49,13 +52,13 @@ export function TapProvider({ children }) {
             <p className="muted center">{busy ? "Firmando dentro del chip…" : "Acerca tu HumanKey (Tangem) al teléfono · simulador: toca la tarjeta"}</p>
             <div className="tap-cards">
               {ordered.map((c) => (
-                <button key={c.cardId} disabled={busy} className={`tangem-card ${c.cardId === req.cardId ? "" : "other"}`} onClick={() => tap(c)}>
+                <button key={c.cardId} disabled={busy || !armed} className={`tangem-card ${c.cardId === req.cardId ? "" : "other"}`} onClick={() => tap(c)}>
                   <span>TANGEM · HUMANKEY</span><b>{c.alias}</b><small>{c.cardId}</small>
                 </button>
               ))}
             </div>
             {error && <p className="error center">{error}</p>}
-            <button className="ghost big" disabled={busy} onClick={cancel}>No firmar</button>
+            <button className="ghost big" disabled={busy || !armed} onClick={cancel}>No firmar</button>
           </div>
         </div>
       )}
