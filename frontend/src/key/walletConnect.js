@@ -41,7 +41,6 @@ async function session() {
     try {
       await cancellable(p.connect(), "Cerraste la conexión con Tangem. No se firmó nada.");
     } catch (e) {
-      provider = null;
       const msg = String(e?.message || e);
       throw new Error(/Cerraste|reset|closed|rejected|User/i.test(msg) ? "Cerraste la conexión con Tangem. No se firmó nada." : `No se pudo conectar con Tangem: ${msg}`);
     }
