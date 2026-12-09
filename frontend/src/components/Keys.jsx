@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { humanKey } from "../key/humanKey.js";
 import TangemReal from "./TangemReal.jsx";
+import { WC_PROJECT_ID, connectTangem } from "../key/walletConnect.js";
 
 export default function Keys({ me, onChange }) {
   const [alias, setAlias] = useState("");
@@ -33,7 +34,7 @@ export default function Keys({ me, onChange }) {
       <ul className="list">
         {cards.map((c) => (
           <li key={c.cardId} className="card-item">
-            <div className="tangem-card mini"><span>TANGEM</span><b>{c.alias}</b></div>
+            <div className="tangem-card mini"><span>{c.type === "tangem" ? "REAL" : "SIM"}</span><b>{c.alias}</b></div>
             <div className="grow"><b>{c.alias}</b> {c.cardId === me?.cardId && <span className="pill">este teléfono</span>}<div className="mono muted">{c.address}</div></div>
             {c.cardId !== me?.cardId && <button onClick={() => onChange(c.cardId)}>Usar</button>}
           </li>
@@ -44,6 +45,20 @@ export default function Keys({ me, onChange }) {
         <button disabled={!alias || busy} onClick={() => run(async () => { await create(alias); setAlias(""); })}>Crear tarjeta</button>
       </div>
       {error && <p className="error">{error}</p>}
+      <div className="panel">
+        <h3>Firmar con mi Tangem real <span className="pill">WalletConnect</span></h3>
+        <p className="muted">Conecta la app de Tangem. Tu tarjeta aparece como una llave más y firma permisos, aprobaciones y el botón de apagado: tú confirmas en la app y tocas la tarjeta.</p>
+        {WC_PROJECT_ID ? (
+          <button className="primary" disabled={busy} onClick={() => run(async () => {
+            const address = await connectTangem();
+            const name = alias || "Jorge (Tangem real)";
+            const c = humanKey.addTangem(name, address);
+            await api.register(c.address, name);
+            setAlias("");
+            onChange(c.cardId);
+          })}>Conectar mi Tangem por WalletConnect</button>
+        ) : <p className="muted">Falta configurar el Project ID de WalletConnect.</p>}
+      </div>
       <TangemReal me={me} />
     </section>
   );

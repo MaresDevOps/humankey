@@ -22,6 +22,12 @@ const sig = await sign(jorge, "Mandate", value);
 const m = await call("POST", "/mandates", { value, signature: sig, summary: draft.summary });
 ok("Permiso firmado guardado", m.status === 201);
 ok("Permiso repetido rechazado", (await call("POST", "/mandates", { value, signature: sig })).status === 409);
+const tangemValue = { ...value, nonce: crypto.randomUUID() };
+const tangemSig = await jorge.signTypedData({ ...DOMAIN, chainId: 1 }, { Mandate: TYPES.Mandate }, tangemValue);
+ok("Firma estilo Tangem real (WalletConnect, chainId 1) aceptada", (await call("POST", "/mandates", { value: tangemValue, signature: tangemSig, summary: draft.summary })).status === 201);
+const otherValue = { ...value, nonce: crypto.randomUUID() };
+const otherSig = await jorge.signTypedData({ ...DOMAIN, chainId: 56 }, { Mandate: TYPES.Mandate }, otherValue);
+ok("Firma con otro dominio rechazada", (await call("POST", "/mandates", { value: otherValue, signature: otherSig })).status === 401);
 
 const task = "Compra lo básico del súper para la semana: leche, huevo, tortillas y frijol";
 const run1 = (await call("POST", "/agent/run", { owner: jorge.address, mandateId: value.nonce, task, attack: false })).data;

@@ -49,11 +49,11 @@ export function TapProvider({ children }) {
             <h2>{req.title}</h2>
             <ul className="sign-lines">{req.lines.map((l) => <li key={l}>{l}</li>)}</ul>
             <div className={`nfc ${busy ? "active" : ""}`}><div className="phone">📱</div><div className="waves" /></div>
-            <p className="muted center">{busy ? "Firmando dentro del chip…" : "Simulador de HumanKey: toca la tarjeta. Tu Tangem real firma los envíos de cripto en Llaves → Tangem real (el MCP de Tangem todavía no firma permisos)."}</p>
+            <p className="muted center">{busy ? "Firmando… Si elegiste tu Tangem real, abre la app de Tangem, revisa y toca tu tarjeta." : "Toca una llave: las de simulador firman aquí; tu Tangem real firma en la app de Tangem."}</p>
             <div className="tap-cards">
               {ordered.map((c) => (
                 <button key={c.cardId} disabled={busy || !armed} className={`tangem-card ${c.cardId === req.cardId ? "" : "other"}`} onClick={() => tap(c)}>
-                  <span>TANGEM · HUMANKEY</span><b>{c.alias}</b><small>{c.cardId}</small>
+                  <span>{c.type === "tangem" ? "TANGEM REAL · APP" : "SIMULADOR · HUMANKEY"}</span><b>{c.alias}</b><small>{c.cardId}</small>
                 </button>
               ))}
             </div>

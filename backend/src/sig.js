@@ -35,11 +35,14 @@ export const TYPES = {
   ],
 };
 
+const DOMAINS = [DOMAIN, { ...DOMAIN, chainId: 1 }];
+
 export function signedBy(kind, value, signature, expected) {
-  try {
-    const signer = verifyTypedData(DOMAIN, { [kind]: TYPES[kind] }, value, signature);
-    return norm(signer) === norm(expected);
-  } catch {
-    return false;
-  }
+  return DOMAINS.some((domain) => {
+    try {
+      return norm(verifyTypedData(domain, { [kind]: TYPES[kind] }, value, signature)) === norm(expected);
+    } catch {
+      return false;
+    }
+  });
 }

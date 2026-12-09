@@ -24,7 +24,7 @@ export const TYPES = {
 
 export const humanKey = {
   list() {
-    return load().map(({ cardId, alias, address }) => ({ cardId, alias, address }));
+    return load().map(({ cardId, alias, address, type }) => ({ cardId, alias, address, type }));
   },
   create(alias) {
     const w = Wallet.createRandom();
@@ -32,13 +32,24 @@ export const humanKey = {
     save([...load(), card]);
     return { cardId: card.cardId, alias, address: card.address };
   },
+  addTangem(alias, address) {
+    const found = load().find((c) => c.address.toLowerCase() === address.toLowerCase());
+    if (found) return { cardId: found.cardId, alias: found.alias, address: found.address, type: found.type };
+    const card = { cardId: `TG-${address.slice(2, 8).toUpperCase()}`, alias, address, type: "tangem" };
+    save([...load(), card]);
+    return card;
+  },
   remove(cardId) {
     save(load().filter((c) => c.cardId !== cardId));
   },
   async signTyped(cardId, kind, value) {
-    await delay(900);
+    if (load().find((c) => c.cardId === cardId)?.type !== "tangem") await delay(900);
     const card = load().find((c) => c.cardId === cardId);
     if (!card) throw new Error("No se detectó la HumanKey");
+    if (card.type === "tangem") {
+      const { signTypedTangem } = await import("./walletConnect.js");
+      return signTypedTangem(card.address, kind, value);
+    }
     return new Wallet(card.pk).signTypedData(DOMAIN, { [kind]: TYPES[kind] }, value);
   },
 };
