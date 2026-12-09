@@ -37,7 +37,7 @@ export default function App() {
   }
   function switchPhone(id) { localStorage.setItem(ME_KEY, id); setMeId(id); setState(null); }
 
-  const incoming = (state?.incomingChallenges || []).filter((c) => Date.now() - c.createdAt < 5 * 60 * 1000).length;
+  const incoming = (state?.incomingChallenges || []).filter((c) => (!c.status || c.status === "pendiente") && Date.now() - c.createdAt < 5 * 60 * 1000).length;
   return (
     <TapProvider>
       <div className="app">

@@ -53,6 +53,7 @@ export async function respondChallenge(cid, { decision, value, signature }) {
     status = "verificado";
   }
   const updated = await update(ch.pk, ch.sk, { status, respondedAt: now(), ...(signature ? { signature } : {}) }, { condition: "#status = :p", values: { ":p": "pendiente" } });
+  await Promise.all([ch.target, ch.requester].map((u) => update(userPk(u), `CHALLENGE#${cid}`, { status }).catch(() => null)));
   await log(ch.requester, {
     kind: "verificacion", status,
     title: status === "verificado" ? `${ch.targetAlias} confirmó con su HumanKey que es real` : `${ch.targetAlias} dice que NO fue quien lo pidió: es fraude`,

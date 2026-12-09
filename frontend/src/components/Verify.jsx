@@ -56,14 +56,31 @@ export default function Verify({ me, state, refresh }) {
   const [contactId, setContactId] = useState("");
   const [text, setText] = useState("");
   const [audio, setAudio] = useState(null);
-  const [result, setResult] = useState(null);
-  const [challenge, setChallenge] = useState(null);
+  const saveKey = `humankey.verify.${me?.address}`;
+  const saved = (() => { try { return JSON.parse(sessionStorage.getItem(saveKey)) || {}; } catch { return {}; } })();
+  const [result, setResult] = useState(saved.result || null);
+  const [challenge, setChallenge] = useState(saved.challenge || null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const timer = useRef(null);
   const contact = contacts.find((c) => c.cardId === contactId) || contacts[0];
 
-  useEffect(() => () => clearInterval(timer.current), []);
+  useEffect(() => { sessionStorage.setItem(saveKey, JSON.stringify({ result, challenge })); }, [saveKey, result, challenge]);
+  useEffect(() => {
+    if (challenge?.status === "pendiente") poll(challenge.id);
+    return () => clearInterval(timer.current);
+  }, []);
+
+  function poll(cid) {
+    clearInterval(timer.current);
+    const tick = async () => {
+      const r = await api.getChallenge(cid).catch(() => null);
+      if (r) setChallenge(r);
+      if (r && r.status !== "pendiente") clearInterval(timer.current);
+    };
+    tick();
+    timer.current = setInterval(tick, 2000);
+  }
 
   async function useSampleAudio() {
     setError("");
@@ -90,12 +107,7 @@ export default function Verify({ me, state, refresh }) {
     try {
       const ch = await api.challenge(me.address, contact.address, contact.alias, (result?.transcript || text).slice(0, 200));
       setChallenge(ch);
-      clearInterval(timer.current);
-      timer.current = setInterval(async () => {
-        const r = await api.getChallenge(ch.id).catch(() => null);
-        if (r) setChallenge(r);
-        if (r && r.status !== "pendiente") clearInterval(timer.current);
-      }, 2000);
+      poll(ch.id);
     } catch (e) { setError(e.message); }
     refresh();
   }
@@ -136,7 +148,7 @@ export default function Verify({ me, state, refresh }) {
           <p>{result.explanation}</p>
           <ul>{(result.signals || []).map((s) => <li key={s}>{s}</li>)}</ul>
           <p><b>{result.advice}</b></p>
-          {!challenge && <button className="primary big" onClick={sendChallenge}>🔑 Pedir a {contact.alias} que toque su HumanKey</button>}
+          {(!challenge || challenge.status !== "pendiente") && <button className="primary big" onClick={sendChallenge}>🔑 Pedir a {contact.alias} que toque su HumanKey</button>}
         </div>
       )}
 
