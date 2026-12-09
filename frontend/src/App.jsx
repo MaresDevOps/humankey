@@ -7,6 +7,7 @@ import Permissions from "./components/Permissions.jsx";
 import Verify from "./components/Verify.jsx";
 import Log from "./components/Log.jsx";
 import Keys from "./components/Keys.jsx";
+import WcSheet from "./components/WcSheet.jsx";
 
 const TABS = [
   { id: "agent", label: "Agente", icon: "🤖" },
@@ -72,6 +73,7 @@ export default function App() {
           ))}
         </nav>
       </div>
+      <WcSheet />
     </TapProvider>
   );
 }
