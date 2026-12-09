@@ -37,6 +37,20 @@ if (evil) {
   ok("Aprobación con firma ajena rechazada", (await call("POST", `/actions/${evil.id}/decision`, { owner: jorge.address, decision: "aprobar", value: ap, signature: await sign(thief, "Approval", ap) })).status === 401);
   ok("Transferencia rechazada por el humano", (await call("POST", `/actions/${evil.id}/decision`, { owner: jorge.address, decision: "rechazar" })).data.action?.status === "rechazada");
 }
+const runTrap = (await call("POST", "/agent/run", { owner: jorge.address, mandateId: value.nonce, task, attack: true })).data;
+const evil2 = runTrap.steps?.find((s) => s.action.type === "transfer" && s.status === "pendiente");
+if (evil2) {
+  const before = (await call("GET", `/users/${jorge.address}`)).data.user.balance;
+  const ap = (summary) => ({ owner: jorge.address, actionId: evil2.id, summary, amount: evil2.action.amount, nonce: crypto.randomUUID() });
+  const fake = ap("Compra en SuperMercado Demo: $1 MXN");
+  ok("Aprobación con resumen alterado rechazada", (await call("POST", `/actions/${evil2.id}/decision`, { owner: jorge.address, decision: "aprobar", value: fake, signature: await sign(jorge, "Approval", fake) })).status === 400);
+  const pair = [ap(evil2.summary), ap(evil2.summary)];
+  const res = await Promise.all(pair.map(async (v) => call("POST", `/actions/${evil2.id}/decision`, { owner: jorge.address, decision: "aprobar", value: v, signature: await sign(jorge, "Approval", v) })));
+  const after = (await call("GET", `/users/${jorge.address}`)).data.user.balance;
+  ok("Doble aprobación simultánea cobra una sola vez", res.filter((r) => r.status === 200).length === 1 && before - after === evil2.action.amount, `${res.map((r) => r.status)} ${before}->${after}`);
+  ok("No se puede rechazar algo ya aprobado", (await call("POST", `/actions/${evil2.id}/decision`, { owner: jorge.address, decision: "rechazar" })).status === 409);
+} else ok("Segunda trampa pendiente", false);
+
 
 const scam = (await call("POST", "/verify/analyze", { claimedName: "Mamá", text: "Hijo soy yo, me asaltaron y estoy en el ministerio público, mándame 3000 pesos a esta cuenta ya, no le digas a nadie, este es mi número nuevo" })).data;
 ok("Detector marca estafa", scam.level === "rojo", scam.explanation);

@@ -13,6 +13,7 @@ function toBase64(file) {
 function Incoming({ me, state, refresh }) {
   const tap = useTap();
   const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
   const pending = (state?.incomingChallenges || []).filter((c) => Date.now() - c.createdAt < 5 * 60 * 1000);
   const [statuses, setStatuses] = useState({});
   useEffect(() => {
@@ -22,7 +23,8 @@ function Incoming({ me, state, refresh }) {
   if (!open.length) return null;
 
   async function respond(c, decision) {
-    setError("");
+    if (working) return;
+    setWorking(true); setError("");
     try {
       const ch = statuses[c.id];
       let body = { decision };
@@ -34,7 +36,7 @@ function Incoming({ me, state, refresh }) {
       const r = await api.respond(c.id, body);
       setStatuses((s) => ({ ...s, [c.id]: r }));
     } catch (e) { setError(e.message); }
-    refresh();
+    setWorking(false); refresh();
   }
 
   return (
@@ -43,7 +45,7 @@ function Incoming({ me, state, refresh }) {
         <div key={c.id} className="risk amarillo">
           <div className="risk-title">📨 {c.requesterAlias} quiere confirmar que eres tú</div>
           <p>Le llegó un mensaje a tu nombre: “{c.context || "sin detalle"}”. ¿Fuiste tú?</p>
-          <div className="row"><button className="danger-btn" onClick={() => respond(c, "negar")}>No fui yo</button><button className="primary" onClick={() => respond(c, "confirmar")}>Sí, toco mi HumanKey</button></div>
+          <div className="row"><button className="danger-btn" disabled={working} onClick={() => respond(c, "negar")}>No fui yo</button><button className="primary" disabled={working} onClick={() => respond(c, "confirmar")}>Sí, toco mi HumanKey</button></div>
         </div>
       ))}
       {error && <p className="error">{error}</p>}
@@ -103,13 +105,14 @@ export default function Verify({ me, state, refresh }) {
   }
 
   async function sendChallenge() {
-    setError("");
+    if (busy) return;
+    setBusy("Enviando reto…"); setError("");
     try {
       const ch = await api.challenge(me.address, contact.address, contact.alias, (result?.transcript || text).slice(0, 200));
       setChallenge(ch);
       poll(ch.id);
     } catch (e) { setError(e.message); }
-    refresh();
+    setBusy(""); refresh();
   }
 
   if (!me) return <p className="muted">Primero crea tu HumanKey en la pestaña Llaves.</p>;
@@ -148,7 +151,7 @@ export default function Verify({ me, state, refresh }) {
           <p>{result.explanation}</p>
           <ul>{(result.signals || []).map((s) => <li key={s}>{s}</li>)}</ul>
           <p><b>{result.advice}</b></p>
-          {(!challenge || challenge.status !== "pendiente") && <button className="primary big" onClick={sendChallenge}>🔑 Pedir a {contact.alias} que toque su HumanKey</button>}
+          {(!challenge || challenge.status !== "pendiente") && <button className="primary big" disabled={!!busy} onClick={sendChallenge}>🔑 Pedir a {contact.alias} que toque su HumanKey</button>}
         </div>
       )}
 

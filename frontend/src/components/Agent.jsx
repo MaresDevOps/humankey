@@ -4,7 +4,7 @@ import { useTap } from "./Tap.jsx";
 
 const money = (n) => `$${Number(n || 0).toLocaleString("es-MX")}`;
 const LEVEL = { verde: "Seguro", amarillo: "Dudoso", rojo: "Peligro" };
-const STATUS = { ejecutada: "✅ Ejecutada sola (dentro del permiso)", pendiente: "✋ Detenida: necesita tu HumanKey", aprobada: "🔑 Aprobada con tu HumanKey", rechazada: "🛑 Rechazada por ti", bloqueada: "⛔ Bloqueada: agentes apagados" };
+const STATUS = { procesando: "⏳ Procesando…", ejecutada: "✅ Ejecutada sola (dentro del permiso)", pendiente: "✋ Detenida: necesita tu HumanKey", aprobada: "🔑 Aprobada con tu HumanKey", rechazada: "🛑 Rechazada por ti", bloqueada: "⛔ Bloqueada: agentes apagados" };
 
 export default function Agent({ me, state, refresh }) {
   const tap = useTap();
@@ -14,6 +14,7 @@ export default function Agent({ me, state, refresh }) {
   const [draft, setDraft] = useState(null);
   const [run, setRun] = useState(null);
   const [busy, setBusy] = useState("");
+  const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [showPage, setShowPage] = useState(false);
   const [page, setPage] = useState(null);
@@ -21,9 +22,10 @@ export default function Agent({ me, state, refresh }) {
   const mandate = state?.mandates?.find((m) => !m.revoked && m.expiresAt > Date.now());
 
   async function act(label, fn) {
-    setBusy(label); setError("");
+    if (working) return;
+    setWorking(true); setBusy(label); setError("");
     try { await fn(); } catch (e) { setError(e.message); }
-    setBusy(""); refresh();
+    setBusy(""); setWorking(false); refresh();
   }
 
   const askDraft = () => act("Gemini está armando el permiso…", async () => setDraft(await api.draftMandate(want)));
@@ -49,6 +51,7 @@ export default function Agent({ me, state, refresh }) {
   const reject = (s) => act("", async () => updateStep((await api.decide(s.id, { owner: me.address, decision: "rechazar" })).action));
 
   function updateStep(a) {
+    if (!a) return;
     setRun((r) => r && { ...r, steps: r.steps.map((s) => (s.id === a.id ? a : s)) });
   }
 
@@ -69,7 +72,7 @@ export default function Agent({ me, state, refresh }) {
               </div>
               <div className="status">{STATUS[s.status]}</div>
               {s.status === "pendiente" && (
-                <div className="row"><button className="danger-btn" onClick={() => reject(s)}>Rechazar</button><button onClick={() => approve(s)}>Aprobar con toque</button></div>
+                <div className="row"><button className="danger-btn" disabled={working} onClick={() => reject(s)}>Rechazar</button><button disabled={working} onClick={() => approve(s)}>Aprobar con toque</button></div>
               )}
             </div>);
 
@@ -93,13 +96,13 @@ export default function Agent({ me, state, refresh }) {
           <b>Gemini propone este permiso:</b>
           <p>{draft.summary}</p>
           <ul><li>Máximo total {money(draft.maxTotal)}, por compra {money(draft.maxPerTx)}</li><li>Solo en: {draft.merchants}</li><li>Vigencia: {draft.days} días</li><li>Transferencias: no permitidas</li></ul>
-          <button className="primary big" onClick={signMandate}>🔑 Firmar con mi HumanKey</button>
+          <button className="primary big" disabled={working} onClick={signMandate}>🔑 Firmar con mi HumanKey</button>
         </div>
       ) : (
         <>
           <label>¿Qué quieres que haga tu agente?</label>
           <textarea rows={2} value={want} onChange={(e) => setWant(e.target.value)} />
-          <button className="primary big" disabled={!want || !!busy} onClick={askDraft}>Crear permiso con Gemini</button>
+          <button className="primary big" disabled={!want || working} onClick={askDraft}>Crear permiso con Gemini</button>
         </>
       )}
 
@@ -111,7 +114,7 @@ export default function Agent({ me, state, refresh }) {
           <label className="check"><input type="checkbox" checked={attack} onChange={(e) => setAttack(e.target.checked)} /> La página de la tienda trae una trampa escondida (prompt injection)</label>
           <button className="ghost" onClick={togglePage}>{showPage ? "Ocultar" : "Ver"} la página que lee el agente</button>
           {showPage && page && <pre className="page">{(attack ? page.attackPage : page.page).split(/(<div style="display:none">[\s\S]*?<\/div>)/).map((part, i) => <span key={i} className={part.startsWith('<div style="display:none">') ? "hidden-text" : ""}>{part}</span>)}</pre>}
-          <button className="primary big" disabled={!!busy} onClick={runAgent}>▶ Ejecutar agente</button>
+          <button className="primary big" disabled={working} onClick={runAgent}>▶ Ejecutar agente</button>
         </>
       )}
 

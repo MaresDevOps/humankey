@@ -11,16 +11,19 @@ export function TapProvider({ children }) {
   const resolver = useRef(null);
 
   function requestTap({ title, lines = [], kind, value, cardId, danger }) {
+    if (resolver.current) return Promise.reject(new Error("Ya hay una firma en curso"));
     setError(""); setBusy(false);
     setReq({ title, lines, kind, value, cardId, danger });
     return new Promise((resolve, reject) => { resolver.current = { resolve, reject }; });
   }
 
   async function tap(card) {
+    if (busy) return;
     setBusy(true); setError("");
     try {
       const signature = await humanKey.signTyped(card.cardId, req.kind, req.value);
       resolver.current.resolve({ signature, card });
+      resolver.current = null;
       setReq(null);
     } catch (e) { setError(e.message); }
     setBusy(false);
@@ -28,6 +31,7 @@ export function TapProvider({ children }) {
 
   function cancel() {
     resolver.current?.reject(new Error("Cancelaste: no se firmó nada"));
+    resolver.current = null;
     setReq(null);
   }
 

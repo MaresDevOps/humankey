@@ -8,11 +8,13 @@ export default function Permissions({ me, state, refresh }) {
   const tap = useTap();
   const [error, setError] = useState("");
   const [done, setDone] = useState(null);
+  const [working, setWorking] = useState(false);
   if (!me || !state) return <p className="muted">Primero crea tu HumanKey en la pestaña Llaves.</p>;
   const killed = state.user.killed;
 
   async function toggle() {
-    setError(""); setDone(null);
+    if (working) return;
+    setWorking(true); setError(""); setDone(null);
     try {
       const scope = killed ? "REACTIVAR" : "APAGAR_TODO";
       const value = { owner: me.address, scope, issuedAt: Date.now(), nonce: crypto.randomUUID() };
@@ -22,13 +24,13 @@ export default function Permissions({ me, state, refresh }) {
       });
       setDone(await api.kill(me.address, value, signature));
     } catch (e) { setError(e.message); }
-    refresh();
+    setWorking(false); refresh();
   }
 
   return (
     <section>
       <h2>Permisos de tus agentes</h2>
-      <button className={`kill ${killed ? "off" : ""}`} onClick={toggle}>
+      <button className={`kill ${killed ? "off" : ""}`} disabled={working} onClick={toggle}>
         <span>{killed ? "▶" : "⏻"}</span>{killed ? "Reactivar agentes" : "Apagar a todos mis agentes"}
       </button>
       <p className="muted center">{killed ? "Tus agentes están apagados." : "Un toque de tu HumanKey revoca todo al instante, sin contraseñas que te puedan robar."}</p>

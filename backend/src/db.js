@@ -72,3 +72,16 @@ export async function alert(subject, message) {
     console.error("SNS", e.message);
   }
 }
+
+export async function addTo(pk, sk, field, delta, { condition, values = {} } = {}) {
+  const { Attributes } = await ddb.send(new UpdateCommand({
+    TableName: TABLE,
+    Key: { pk, sk },
+    UpdateExpression: "SET #f = if_not_exists(#f, :zero) + :d",
+    ExpressionAttributeNames: { "#f": field },
+    ExpressionAttributeValues: { ":d": delta, ":zero": 0, ...values },
+    ...(condition ? { ConditionExpression: condition } : {}),
+    ReturnValues: "ALL_NEW",
+  }));
+  return Attributes;
+}

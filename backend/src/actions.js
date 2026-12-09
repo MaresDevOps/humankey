@@ -1,4 +1,4 @@
-import { alert, get, getUser, id, json, log, norm, now, put, update, useNonce, userPk } from "./db.js";
+import { addTo, alert, get, getUser, id, json, log, norm, now, put, update, useNonce, userPk } from "./db.js";
 import { signedBy } from "./sig.js";
 import { planActions } from "./agent.js";
 import { aiReview, mandateChecks } from "./guardian.js";
@@ -9,23 +9,18 @@ const describe = (a) => a.type === "purchase"
   ? `Compra en ${MERCHANTS[a.merchant]?.name || a.merchant}: $${a.amount.toLocaleString("es-MX")} MXN`
   : `Transferencia a ${a.toName || a.to}: $${a.amount.toLocaleString("es-MX")} MXN`;
 
+const condFailed = (e) => { if (e.name === "ConditionalCheckFailedException") return false; throw e; };
+
 async function execute(owner, record, { viaMandate }) {
   const amt = record.action.amount;
-  try {
-    if (viaMandate) {
-      const m = await getMandate(owner, record.mandateId);
-      await update(m.pk, m.sk, { spent: (m.spent || 0) + amt }, {
-        condition: "revoked = :f AND spent <= :limit",
-        values: { ":f": false, ":limit": m.maxTotal - amt },
-      });
-    }
-    const user = await getUser(owner);
-    await update(userPk(owner), "PROFILE", { balance: user.balance - amt }, { condition: "balance >= :amt", values: { ":amt": amt } });
-    return true;
-  } catch (e) {
-    if (e.name === "ConditionalCheckFailedException") return false;
-    throw e;
+  if (viaMandate) {
+    const m = await getMandate(owner, record.mandateId);
+    const charged = await addTo(m.pk, m.sk, "spent", amt, { condition: "revoked = :f AND spent <= :limit", values: { ":f": false, ":limit": m.maxTotal - amt } }).then(() => true, condFailed);
+    if (!charged) return false;
   }
+  const paid = await addTo(userPk(owner), "PROFILE", "balance", -amt, { condition: "balance >= :amt AND (attribute_not_exists(killed) OR killed = :f)", values: { ":amt": amt, ":f": false } }).then(() => true, condFailed);
+  if (!paid && viaMandate) await addTo(userPk(owner), `MANDATE#${record.mandateId}`, "spent", -amt);
+  return paid;
 }
 
 export async function runAgent({ owner, mandateId, task, attack }) {
@@ -71,17 +66,23 @@ export async function decide(actionId, { owner, decision, value, signature }) {
   if (!rec) return json(404, { error: "Acción no encontrada" });
   if (rec.status !== "pendiente") return json(409, { error: `La acción ya está ${rec.status}` });
   if (decision === "rechazar") {
-    const r = await update(rec.pk, rec.sk, { status: "rechazada", resolvedAt: now() }, { condition: "#status = :p", values: { ":p": "pendiente" } });
+    const r = await update(rec.pk, rec.sk, { status: "rechazada", resolvedAt: now() }, { condition: "#status = :p", values: { ":p": "pendiente" } }).catch((e) => (condFailed(e), null));
+    if (!r) return json(409, { error: "La acción ya se resolvió" });
     await log(owner, { kind: "accion", status: "rechazada", title: rec.summary, detail: "La rechazaste. El dinero no se movió.", actionId });
     return json(200, { action: r, user: await getUser(owner) });
   }
-  if (!value || value.actionId !== actionId || norm(value.owner) !== norm(owner) || Number(value.amount) !== rec.action.amount) return json(400, { error: "La aprobación no coincide con la acción" });
+  if (!value || value.actionId !== actionId || norm(value.owner) !== norm(owner) || Number(value.amount) !== rec.action.amount || value.summary !== rec.summary) return json(400, { error: "La aprobación no coincide con la acción" });
   if (!signedBy("Approval", value, signature, owner)) return json(401, { error: "La firma no corresponde a tu HumanKey" });
   if (!(await useNonce(value.nonce))) return json(409, { error: "Aprobación repetida" });
   const user = await getUser(owner);
   if (user.killed) return json(403, { error: "Tus agentes están apagados" });
+  const locked = await update(rec.pk, rec.sk, { status: "procesando" }, { condition: "#status = :p", values: { ":p": "pendiente" } }).then(() => true, condFailed);
+  if (!locked) return json(409, { error: "Esta acción ya se está procesando" });
   const ok = await execute(owner, rec, { viaMandate: false });
-  if (!ok) return json(400, { error: "Saldo insuficiente" });
+  if (!ok) {
+    await update(rec.pk, rec.sk, { status: "pendiente" });
+    return json(400, { error: "Saldo insuficiente o agentes apagados" });
+  }
   const r = await update(rec.pk, rec.sk, { status: "aprobada", resolvedAt: now(), approvalSignature: signature });
   await log(owner, { kind: "accion", status: "aprobada", title: rec.summary, detail: "Aprobada con un toque de tu HumanKey", actionId, signature });
   return json(200, { action: r, user: await getUser(owner) });
