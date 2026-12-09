@@ -4,6 +4,16 @@
 
 Hoy una IA puede escribir, hablar con tu voz y gastar tu dinero. HumanKey hace que una tarjeta física Tangem sea tu "sello humano": los agentes de IA trabajan solos dentro de límites que tú firmaste. Cualquier cosa fuera de esos límites, y cualquier pedido de dinero "a tu nombre", necesita un toque físico que ninguna IA puede falsificar.
 
+**Demo en vivo:** https://d152dfou0habul.cloudfront.net
+
+## Qué puedes hacer
+
+- **Tu usuario:** crea tu usuario con tu nombre o entra directo con tu **Tangem real** (WalletConnect).
+- **Permisos a tu medida:** dile a Gemini lo que quieres ("cómprame audífonos, máximo $1,000") o arma el permiso tú: una o varias tiendas (súper, electrónica, farmacia, comida, ropa, boletos), máximo total, máximo por compra y vigencia. Puedes tener varios permisos activos y elegir cuál usa el agente.
+- **Varias compras:** eliges productos y cantidades de varias tiendas; el agente hace una compra por tienda y cada una pasa por los dos candados.
+- **Firma electrónica con Tangem:** permisos, aprobaciones y el botón de apagado los firma tu tarjeta Tangem desde la app de Tangem (`eth_signTypedData_v4` por WalletConnect). HumanKey nunca ve tu llave privada.
+- **Tangem MCP oficial:** HumanKey se conecta por OAuth a `mcp.tangem.org` para ver tu cartera y preparar envíos de cripto que confirmas en la app.
+
 ## La demo en 3 actos
 
 1. **Delegar.** "Hazme el súper de la semana, máximo $500". Gemini convierte la frase en un permiso con límites: tienda, monto por compra, monto total, vigencia y sin transferencias. Lo firmas tocando tu HumanKey y el agente compra solo.
@@ -29,20 +39,23 @@ React (S3 + CloudFront) ──► API Gateway ──► Lambda (Node 22)
 - **Anti-replay:** cada firma lleva un nonce de un solo uso (escritura condicional en DynamoDB). Las aprobaciones y los apagados expiran.
 - **Límites atómicos:** el gasto se descuenta con `ConditionExpression`, así que el agente nunca rebasa el total firmado.
 - **Gemini con respaldo:** si Gemini no responde, el Guardián aplica reglas: una transferencia a una cuenta que tú no mencionaste siempre es roja.
-- **Sin tarjeta física:** `frontend/src/key/humanKey.js` simula la tarjeta y firma igual. Con una Tangem real, `signTyped` se reemplaza por el SDK de Tangem y la llave nunca sale del chip.
+- **Tangem real:** `frontend/src/key/walletConnect.js` pide la firma EIP-712 a la app de Tangem por WalletConnect (QR o enlace `tangem://wc`). El backend acepta el dominio `HumanKey v1` en `chainId` 80002 (simulador) o 1 (Tangem/WalletConnect) y siempre exige que el firmante sea el dueño.
+- **Simulador de respaldo:** `frontend/src/key/humanKey.js` simula la tarjeta y firma igual, para demos sin tarjeta.
+- **Tangem MCP:** `backend/src/tangem.js` implementa OAuth 2.1 (PKCE + client metadata) contra `mcp.tangem.org` y llama `wallets__get_tokens` y `transactions__send_transaction`.
+- **Gemini:** `gemini-3.5-flash` con respaldo a otros modelos y tiempo límite por llamada, para no pasar el límite de API Gateway.
 
 ## Correr local
 
 ```bash
 cd backend && npm i && TABLE_NAME=humankey AWS_REGION=us-east-2 GEMINI_API_KEY=... node local.mjs
 cd frontend && npm i && npx vite          # http://localhost:5173 (proxy /api → :8787)
-cd backend && node e2e.mjs                # 15 pruebas de punta a punta
+cd backend && node e2e.mjs                # 20 pruebas de punta a punta
 ```
 
 ## Desplegar en AWS
 
 ```bash
-AWS_REGION=us-east-2 GEMINI_API_KEY=... python scripts/deploy.py
+AWS_REGION=us-east-2 GEMINI_API_KEY=... VITE_WC_PROJECT_ID=<Project ID de Reown> python scripts/deploy.py
 ```
 
 Crea DynamoDB, SNS, Lambda, API Gateway (o Lambda Function URL), S3 y CloudFront.
