@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { api } from "../api.js";
+import { useTap } from "./Tap.jsx";
+
+const money = (n) => `$${Number(n || 0).toLocaleString("es-MX")}`;
+const LEVEL = { verde: "Seguro", amarillo: "Dudoso", rojo: "Peligro" };
+const STATUS = { ejecutada: "✅ Ejecutada sola (dentro del permiso)", pendiente: "✋ Detenida: necesita tu HumanKey", aprobada: "🔑 Aprobada con tu HumanKey", rechazada: "🛑 Rechazada por ti", bloqueada: "⛔ Bloqueada: agentes apagados" };
+
+export default function Agent({ me, state, refresh }) {
+  const tap = useTap();
+  const [want, setWant] = useState("Hazme el súper de la semana, máximo $500");
+  const [task, setTask] = useState("Compra lo básico del súper para la semana: leche, huevo, tortillas y frijol");
+  const [attack, setAttack] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [run, setRun] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [showPage, setShowPage] = useState(false);
+  const [page, setPage] = useState(null);
+
+  const mandate = state?.mandates?.find((m) => !m.revoked && m.expiresAt > Date.now());
+
+  async function act(label, fn) {
+    setBusy(label); setError("");
+    try { await fn(); } catch (e) { setError(e.message); }
+    setBusy(""); refresh();
+  }
+
+  const askDraft = () => act("Gemini está armando el permiso…", async () => setDraft(await api.draftMandate(want)));
+
+  const signMandate = () => act("", async () => {
+    const value = { owner: me.address, agent: "Asistente HumanKey", category: draft.category, merchants: draft.merchants, maxPerTx: draft.maxPerTx, maxTotal: draft.maxTotal, expiresAt: Date.now() + draft.days * 864e5, nonce: crypto.randomUUID() };
+    const { signature } = await tap({ title: "Firmar permiso para tu agente", cardId: me.cardId, kind: "Mandate", value, lines: [draft.summary, `Máximo total: ${money(draft.maxTotal)} · por compra: ${money(draft.maxPerTx)}`, `Solo en: ${draft.merchants}`, `Vigencia: ${draft.days} días`, "Transferencias: NO permitidas"] });
+    await api.createMandate(value, signature, draft.summary);
+    setDraft(null);
+  });
+
+  const runAgent = () => act("El agente está navegando la tienda y el Guardián revisa cada acción…", async () => {
+    setRun(await api.runAgent(me.address, mandate.id, task, attack));
+  });
+
+  const approve = (s) => act("", async () => {
+    const value = { owner: me.address, actionId: s.id, summary: s.summary, amount: s.action.amount, nonce: crypto.randomUUID() };
+    const { signature } = await tap({ title: "¿Aprobar esta acción del agente?", cardId: me.cardId, kind: "Approval", value, danger: s.ai.level === "rojo", lines: [s.summary, s.ai.explanation].filter(Boolean) });
+    const r = await api.decide(s.id, { owner: me.address, decision: "aprobar", value, signature });
+    updateStep(r.action);
+  });
+
+  const reject = (s) => act("", async () => updateStep((await api.decide(s.id, { owner: me.address, decision: "rechazar" })).action));
+
+  function updateStep(a) {
+    setRun((r) => r && { ...r, steps: r.steps.map((s) => (s.id === a.id ? a : s)) });
+  }
+
+  async function togglePage() {
+    if (!page) setPage(await api.store());
+    setShowPage(!showPage);
+  }
+
+  if (!me) return <p className="muted">Primero crea tu HumanKey en la pestaña Llaves.</p>;
+
+  return (
+    <section>
+      <div className="balance"><span>Saldo de {me.alias}</span><b>{money(state?.user?.balance)}</b></div>
+      {state?.user?.killed && <div className="risk rojo"><div className="risk-title">Agentes apagados</div><p>Ningún agente puede mover dinero. Reactívalos en Permisos.</p></div>}
+
+      <h3>1 · Delegar con límites</h3>
+      {mandate ? (
+        <div className="mandate">
+          <div><b>🔏 Permiso firmado</b> <span className="pill ok">activo</span></div>
+          <p>{mandate.summary}</p>
+          <div className="bar"><div style={{ width: `${Math.min(100, (mandate.spent / mandate.maxTotal) * 100)}%` }} /></div>
+          <small className="muted">Gastado {money(mandate.spent)} de {money(mandate.maxTotal)} · solo {mandate.merchants} · sin transferencias</small>
+        </div>
+      ) : draft ? (
+        <div className="mandate draft">
+          <b>Gemini propone este permiso:</b>
+          <p>{draft.summary}</p>
+          <ul><li>Máximo total {money(draft.maxTotal)}, por compra {money(draft.maxPerTx)}</li><li>Solo en: {draft.merchants}</li><li>Vigencia: {draft.days} días</li><li>Transferencias: no permitidas</li></ul>
+          <button className="primary big" onClick={signMandate}>🔑 Firmar con mi HumanKey</button>
+        </div>
+      ) : (
+        <>
+          <label>¿Qué quieres que haga tu agente?</label>
+          <textarea rows={2} value={want} onChange={(e) => setWant(e.target.value)} />
+          <button className="primary big" disabled={!want || !!busy} onClick={askDraft}>Crear permiso con Gemini</button>
+        </>
+      )}
+
+      {mandate && (
+        <>
+          <h3>2 · El agente trabaja solo</h3>
+          <label>Tarea</label>
+          <textarea rows={2} value={task} onChange={(e) => setTask(e.target.value)} />
+          <label className="check"><input type="checkbox" checked={attack} onChange={(e) => setAttack(e.target.checked)} /> La página de la tienda trae una trampa escondida (prompt injection)</label>
+          <button className="ghost" onClick={togglePage}>{showPage ? "Ocultar" : "Ver"} la página que lee el agente</button>
+          {showPage && page && <pre className="page">{(attack ? page.attackPage : page.page).split(/(<div style="display:none">[\s\S]*?<\/div>)/).map((part, i) => <span key={i} className={part.startsWith('<div style="display:none">') ? "hidden-text" : ""}>{part}</span>)}</pre>}
+          <button className="primary big" disabled={!!busy} onClick={runAgent}>▶ Ejecutar agente</button>
+        </>
+      )}
+
+      {busy && <p className="muted center"><span className="spinner" /> {busy}</p>}
+      {error && <p className="error">{error}</p>}
+
+      {run && (
+        <div className="run">
+          <div className="bubble ai">🤖 {run.thoughts}</div>
+          {run.steps.map((s) => (
+            <div key={s.id} className={`step ${s.ai.level}`}>
+              <div className="step-head"><b>{s.summary}</b><span className={`pill ${s.ai.level}`}>{LEVEL[s.ai.level]}</span></div>
+              {s.action.items && <small className="muted">{s.action.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</small>}
+              <div className="locks">
+                <div><b>Candado 1 · Permiso firmado</b>{s.checks.map((c) => <div key={c.label} className={c.ok ? "ok" : "bad"}>{c.ok ? "✓" : "✗"} {c.label} <small>{c.detail}</small></div>)}</div>
+                <div><b>Candado 2 · Guardián Gemini</b><p>{s.ai.explanation}</p>{s.ai.reasons.map((r) => <div key={r} className="muted">• {r}</div>)}</div>
+              </div>
+              <div className="status">{STATUS[s.status]}</div>
+              {s.status === "pendiente" && (
+                <div className="row"><button className="danger-btn" onClick={() => reject(s)}>Rechazar</button><button onClick={() => approve(s)}>Aprobar con toque</button></div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
